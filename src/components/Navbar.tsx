@@ -11,7 +11,7 @@ const NAV_ITEMS = [
   { to: '/attendance', label: 'Attendance', badge: null },
   { to: '/planner', label: 'Planner', badge: null },
   { to: '/placement', label: 'Placement', badge: null },
-  { to: '/resume-matcher', label: 'Resume Matcher', badge: 'Soon' },
+  { to: '/resume-matcher', label: 'Resume Matcher', badge: null },
 ] as const
 
 function getScoreBadgeClasses(score: number): string {

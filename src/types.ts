@@ -167,6 +167,14 @@ export interface StudentHealthBreakdown extends StudentHealthResult {
   readinessPercentage: number
 }
 
+export interface ResumeMatchResult {
+  matchPercentage: number
+  matchedKeywords: string[]
+  missingKeywords: string[]
+  resumeKeywords: string[]
+  jdKeywords: string[]
+}
+
 export interface CampusState {
   subjects: SubjectAttendance[]
   tasks: StudyTask[]
