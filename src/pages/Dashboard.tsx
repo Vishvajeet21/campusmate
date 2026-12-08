@@ -58,22 +58,28 @@ function getLabelStyle(label: StudentHealthStatus): {
 
 const SEVERITY_STYLES: Record<
   AlertSeverity,
-  { card: string; badge: string; label: string }
+  { card: string; badge: string; label: string; iconPath: string }
 > = {
   high: {
     card: 'border-rose-200 bg-rose-50 hover:border-rose-300',
-    badge: 'bg-rose-600 text-white',
+    badge: 'bg-rose-700 text-white',
     label: 'High',
+    iconPath:
+      'M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z',
   },
   medium: {
     card: 'border-amber-200 bg-amber-50 hover:border-amber-300',
-    badge: 'bg-amber-500 text-white',
+    badge: 'bg-amber-700 text-white',
     label: 'Medium',
+    iconPath:
+      'M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z',
   },
   low: {
     card: 'border-sky-200 bg-sky-50 hover:border-sky-300',
-    badge: 'bg-sky-600 text-white',
+    badge: 'bg-sky-700 text-white',
     label: 'Low',
+    iconPath:
+      'm11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z',
   },
 }
 
@@ -335,14 +341,14 @@ export function Dashboard({
 
       {/* Breakdown Chart + Today's Focus Panel */}
       <div className="grid gap-6 lg:grid-cols-5">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-3">
+        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-3">
           <h2 className="text-base font-semibold text-slate-900">
             Score Contribution Breakdown
           </h2>
-          <p className="mb-4 text-xs text-slate-500">
+          <p className="mb-4 text-xs text-slate-600">
             Points contributed by each pillar toward your 100-point Student Health Score.
           </p>
-          <div className="h-64 w-full">
+          <div className="h-64 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%" minWidth={200}>
               <BarChart
                 data={contributionChartData}
@@ -364,11 +370,11 @@ export function Dashboard({
 
         <section
           aria-label="Today's Focus"
-          className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2"
+          className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2"
         >
           <div>
             <h2 className="text-base font-semibold text-slate-900">Today&apos;s Focus</h2>
-            <p className="text-xs text-slate-500">Top priority actions across your campus life</p>
+            <p className="text-xs text-slate-600">Top priority actions across your campus life</p>
           </div>
 
           {topAlerts.length === 0 ? (
@@ -388,11 +394,21 @@ export function Dashboard({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${style.badge}`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${style.badge}`}
                         >
-                          {style.label}
+                          <svg
+                            className="h-3 w-3"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            strokeWidth={2}
+                            stroke="currentColor"
+                            aria-hidden="true"
+                          >
+                            <path strokeLinecap="round" strokeLinejoin="round" d={style.iconPath} />
+                          </svg>
+                          <span>{style.label}</span>
                         </span>
-                        <span className="font-semibold text-slate-600">Open →</span>
+                        <span className="font-semibold text-slate-700">Open →</span>
                       </div>
                       <p className="mt-2 font-medium text-slate-900">{alert.message}</p>
                     </Link>

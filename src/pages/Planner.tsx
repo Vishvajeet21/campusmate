@@ -472,16 +472,16 @@ export function Planner({
                   <span className="text-xs font-medium text-indigo-600">{task.subject}</span>
                   <span className="text-xs text-slate-400">·</span>
                   <span className="text-xs uppercase text-slate-500">{task.category}</span>
-                  <span className="text-xs text-slate-400">·</span>
+                  <span className="text-xs text-slate-600">·</span>
                   <span className="text-xs text-slate-600">Due {task.dueDate}</span>
-                  <span className="text-xs text-slate-400">·</span>
+                  <span className="text-xs text-slate-600">·</span>
                   <span className="text-xs text-slate-600">
                     {task.effortHours}h · Weight {task.weightage}/10
                   </span>
                 </div>
                 <h3
                   className={`text-sm font-semibold ${
-                    task.status === 'done' ? 'text-slate-400 line-through' : 'text-slate-900'
+                    task.status === 'done' ? 'text-slate-600 line-through' : 'text-slate-900'
                   }`}
                 >
                   {task.title}
@@ -510,18 +510,20 @@ export function Planner({
         })}
 
         {filteredTasks.length === 0 && (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-            No tasks match this filter.
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+            {tasks.length === 0
+              ? 'No study tasks yet. Add your first task above or reset to sample data.'
+              : 'No tasks match this filter.'}
           </div>
         )}
       </div>
 
       {/* 7-Day Study Plan */}
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-base font-semibold text-slate-900">7-Day Study Plan</h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Spreads incomplete effort across the next 7 days before due dates (earliest
               deadlines first, up to {hoursPerDay}h/day).
             </p>
@@ -551,7 +553,7 @@ export function Planner({
           {studyPlan.days.map((day, index) => (
             <div
               key={day.date}
-              className="flex flex-col justify-between rounded-lg border border-slate-200 bg-slate-50 p-3"
+              className="min-w-0 flex flex-col justify-between rounded-lg border border-slate-200 bg-slate-50 p-3"
             >
               <div>
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
@@ -560,7 +562,7 @@ export function Planner({
                     {day.plannedHours}/{day.capacityHours}h
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400">{day.date}</p>
+                <p className="text-[11px] text-slate-600">{day.date}</p>
 
                 <ul className="mt-2.5 space-y-1.5">
                   {day.allocations.map((alloc) => (
@@ -569,11 +571,11 @@ export function Planner({
                       className="rounded border border-slate-200 bg-white p-1.5 text-[11px]"
                     >
                       <p className="line-clamp-2 font-medium text-slate-800">{alloc.title}</p>
-                      <p className="mt-0.5 font-semibold text-indigo-600">{alloc.hours}h</p>
+                      <p className="mt-0.5 font-semibold text-indigo-700">{alloc.hours}h</p>
                     </li>
                   ))}
                   {day.allocations.length === 0 && (
-                    <li className="text-[11px] text-slate-400">Free capacity</li>
+                    <li className="text-[11px] text-slate-600">Free capacity</li>
                   )}
                 </ul>
               </div>

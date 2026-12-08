@@ -307,11 +307,11 @@ export function Attendance({
       </div>
 
       {/* Chart */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
         <h2 className="text-base font-semibold text-slate-900">
           Subject Attendance vs {minPercent}% Target
         </h2>
-        <div className="mt-4 h-64 w-full">
+        <div className="mt-4 h-64 w-full min-w-0">
           <ResponsiveContainer width="100%" height="100%" minWidth={200}>
             <BarChart data={chartData} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -335,16 +335,23 @@ export function Attendance({
       </section>
 
       {/* Subject Cards */}
-      <section className="grid gap-4 md:grid-cols-2">
-        {enriched.map(({ subject, prediction }) => {
-          const isEditing = editingId === subject.id
-          const barColor = BAR_COLORS[prediction.riskLevel]
+      {enriched.length === 0 ? (
+        <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+          <p className="text-sm font-medium text-slate-700">
+            No subjects tracked yet. Add your first subject below or reset to sample data.
+          </p>
+        </section>
+      ) : (
+        <section className="grid gap-4 md:grid-cols-2">
+          {enriched.map(({ subject, prediction }) => {
+            const isEditing = editingId === subject.id
+            const barColor = BAR_COLORS[prediction.riskLevel]
 
-          return (
-            <div
-              key={subject.id}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
-            >
+            return (
+              <div
+                key={subject.id}
+                className="min-w-0 flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+              >
               {isEditing ? (
                 <form
                   noValidate
@@ -517,18 +524,18 @@ export function Attendance({
                     </p>
                   </div>
 
-                  <div className="mt-4 flex gap-2 border-t border-slate-100 pt-4">
+                  <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                     <button
                       type="button"
                       onClick={() => onRecordAttendance(subject.id, true)}
-                      className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                      className="min-w-[84px] flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
                     >
                       + Present
                     </button>
                     <button
                       type="button"
                       onClick={() => onRecordAttendance(subject.id, false)}
-                      className="flex-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                      className="min-w-[84px] flex-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 transition hover:bg-rose-100"
                     >
                       + Absent
                     </button>
@@ -536,7 +543,7 @@ export function Attendance({
                       type="button"
                       onClick={() => startEditing(subject)}
                       aria-label={`Edit ${subject.name}`}
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                     >
                       Edit
                     </button>
@@ -544,7 +551,7 @@ export function Attendance({
                       type="button"
                       onClick={() => onDeleteSubject(subject.id)}
                       aria-label={`Delete ${subject.name}`}
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800"
                     >
                       Delete
                     </button>
@@ -554,41 +561,54 @@ export function Attendance({
             </div>
           )
         })}
-      </section>
+        </section>
+      )}
 
       {/* Add Subject Form */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
         <h2 className="text-base font-semibold text-slate-900">Add Subject</h2>
         <form noValidate onSubmit={handleAddSubmit} className="mt-3 grid gap-3 sm:grid-cols-5">
           <div>
+            <label
+              htmlFor="add-subject-code"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              Subject code
+            </label>
             <input
+              id="add-subject-code"
               type="text"
-              aria-label="Subject code"
               maxLength={MAX_CODE_LENGTH}
               placeholder="Code (e.g. CS401)"
               value={addValues.code}
               onChange={(e) => setAddValues((prev) => ({ ...prev, code: e.target.value }))}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
             />
             {addErrors.code && (
-              <p role="alert" className="mt-1 text-xs text-rose-600">
+              <p role="alert" className="mt-1 text-xs text-rose-700">
                 {addErrors.code}
               </p>
             )}
           </div>
 
           <div className="sm:col-span-2">
+            <label
+              htmlFor="add-subject-name"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              Subject name
+            </label>
             <input
+              id="add-subject-name"
               type="text"
-              aria-label="Subject name"
               maxLength={MAX_NAME_LENGTH}
               placeholder="Subject Name"
               value={addValues.name}
               onChange={(e) => setAddValues((prev) => ({ ...prev, name: e.target.value }))}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
             />
             {addErrors.name && (
-              <p role="alert" className="mt-1 text-xs text-rose-600">
+              <p role="alert" className="mt-1 text-xs text-rose-700">
                 {addErrors.name}
               </p>
             )}
@@ -596,42 +616,54 @@ export function Attendance({
 
           <div className="grid grid-cols-2 gap-2">
             <div>
+              <label
+                htmlFor="add-subject-attended"
+                className="mb-1 block text-xs font-medium text-slate-700"
+              >
+                Attended classes
+              </label>
               <input
+                id="add-subject-attended"
                 type="number"
-                aria-label="Attended classes"
                 placeholder="Attended"
                 value={addValues.attended}
                 onChange={(e) =>
                   setAddValues((prev) => ({ ...prev, attended: e.target.value }))
                 }
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
               />
               {addErrors.attended && (
-                <p role="alert" className="mt-1 text-xs text-rose-600">
+                <p role="alert" className="mt-1 text-xs text-rose-700">
                   {addErrors.attended}
                 </p>
               )}
             </div>
             <div>
+              <label
+                htmlFor="add-subject-total"
+                className="mb-1 block text-xs font-medium text-slate-700"
+              >
+                Total classes
+              </label>
               <input
+                id="add-subject-total"
                 type="number"
-                aria-label="Total classes"
                 placeholder="Total"
                 value={addValues.total}
                 onChange={(e) =>
                   setAddValues((prev) => ({ ...prev, total: e.target.value }))
                 }
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
               />
               {addErrors.total && (
-                <p role="alert" className="mt-1 text-xs text-rose-600">
+                <p role="alert" className="mt-1 text-xs text-rose-700">
                   {addErrors.total}
                 </p>
               )}
             </div>
           </div>
 
-          <div className="self-start">
+          <div className="flex items-end">
             <button
               type="submit"
               className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
