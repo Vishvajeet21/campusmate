@@ -6,6 +6,26 @@ import type {
   SubjectAttendance,
 } from '../types'
 
+export function getTodayDateString(date = new Date()): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export function addDaysToIsoDate(isoDate: string, offsetDays: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate)
+  if (!match) return isoDate
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const utc = new Date(Date.UTC(year, month - 1, day + offsetDays))
+  const y = utc.getUTCFullYear()
+  const m = String(utc.getUTCMonth() + 1).padStart(2, '0')
+  const d = String(utc.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
 export const INITIAL_SUBJECTS: SubjectAttendance[] = [
   {
     id: 'sub-1',
@@ -54,58 +74,67 @@ export const INITIAL_SUBJECTS: SubjectAttendance[] = [
   },
 ]
 
-export const INITIAL_TASKS: StudyTask[] = [
-  {
-    id: 'task-1',
-    title: 'Solve Dynamic Programming Sheet (15 problems)',
-    subject: 'DSA & Placements',
-    dueDate: '2026-12-10',
-    priority: 'high',
-    status: 'in-progress',
-    estimatedHours: 4,
-    category: 'revision',
-  },
-  {
-    id: 'task-2',
-    title: 'Submit OS Deadlock & Scheduling Lab Report',
-    subject: 'Operating Systems',
-    dueDate: '2026-12-09',
-    priority: 'high',
-    status: 'todo',
-    estimatedHours: 2.5,
-    category: 'assignment',
-  },
-  {
-    id: 'task-3',
-    title: 'Normalize BCNF Schema for Term Project',
-    subject: 'Database Management Systems',
-    dueDate: '2026-12-12',
-    priority: 'medium',
-    status: 'done',
-    estimatedHours: 3,
-    category: 'project',
-  },
-  {
-    id: 'task-4',
-    title: 'Revise TCP Congestion Control & Routing',
-    subject: 'Computer Networks',
-    dueDate: '2026-12-14',
-    priority: 'medium',
-    status: 'todo',
-    estimatedHours: 2,
-    category: 'exam',
-  },
-  {
-    id: 'task-5',
-    title: 'Complete CampusMate Demo Deck',
-    subject: 'Hackathon',
-    dueDate: '2026-12-11',
-    priority: 'high',
-    status: 'done',
-    estimatedHours: 1.5,
-    category: 'project',
-  },
-]
+export function buildInitialTasks(today = getTodayDateString()): StudyTask[] {
+  return [
+    {
+      id: 'task-1',
+      title: 'Solve Dynamic Programming Sheet (15 problems)',
+      subject: 'DSA & Placements',
+      dueDate: addDaysToIsoDate(today, 2),
+      priority: 'high',
+      status: 'in-progress',
+      effortHours: 4,
+      weightage: 9,
+      category: 'revision',
+    },
+    {
+      id: 'task-2',
+      title: 'Submit OS Deadlock & Scheduling Lab Report',
+      subject: 'Operating Systems',
+      dueDate: addDaysToIsoDate(today, 1),
+      priority: 'high',
+      status: 'todo',
+      effortHours: 2.5,
+      weightage: 8,
+      category: 'assignment',
+    },
+    {
+      id: 'task-3',
+      title: 'Normalize BCNF Schema for Term Project',
+      subject: 'Database Management Systems',
+      dueDate: addDaysToIsoDate(today, 4),
+      priority: 'medium',
+      status: 'done',
+      effortHours: 3,
+      weightage: 6,
+      category: 'project',
+    },
+    {
+      id: 'task-4',
+      title: 'Revise TCP Congestion Control & Routing',
+      subject: 'Computer Networks',
+      dueDate: addDaysToIsoDate(today, 5),
+      priority: 'medium',
+      status: 'todo',
+      effortHours: 2,
+      weightage: 7,
+      category: 'exam',
+    },
+    {
+      id: 'task-5',
+      title: 'Complete CampusMate Demo Deck',
+      subject: 'Hackathon',
+      dueDate: addDaysToIsoDate(today, 3),
+      priority: 'high',
+      status: 'done',
+      effortHours: 1.5,
+      weightage: 8,
+      category: 'project',
+    },
+  ]
+}
+
+export const INITIAL_TASKS: StudyTask[] = buildInitialTasks()
 
 export const INITIAL_PLACEMENT_SKILLS: PlacementSkill[] = [
   { id: 'skill-1', name: 'DSA Problem Solving', category: 'DSA', completed: 115, target: 150 },
@@ -115,18 +144,48 @@ export const INITIAL_PLACEMENT_SKILLS: PlacementSkill[] = [
   { id: 'skill-5', name: 'Mock Technical Interviews', category: 'Mock Interviews', completed: 4, target: 8 },
 ]
 
-export const INITIAL_APPLICATIONS: PlacementApplication[] = [
-  { id: 'app-1', company: 'Atlassian', role: 'SDE Intern', status: 'interview', deadline: '2026-12-15' },
-  { id: 'app-2', company: 'Razorpay', role: 'Backend Intern', status: 'applied', deadline: '2026-12-18' },
-  { id: 'app-3', company: 'Google', role: 'STEP / SWE Intern', status: 'applied', deadline: '2026-12-20' },
-  { id: 'app-4', company: 'Microsoft', role: 'SWE Intern', status: 'wishlist', deadline: '2026-12-24' },
-]
+export function buildInitialApplications(
+  today = getTodayDateString(),
+): PlacementApplication[] {
+  return [
+    {
+      id: 'app-1',
+      company: 'Atlassian',
+      role: 'SDE Intern',
+      status: 'interview',
+      deadline: addDaysToIsoDate(today, 7),
+    },
+    {
+      id: 'app-2',
+      company: 'Razorpay',
+      role: 'Backend Intern',
+      status: 'applied',
+      deadline: addDaysToIsoDate(today, 10),
+    },
+    {
+      id: 'app-3',
+      company: 'Google',
+      role: 'STEP / SWE Intern',
+      status: 'applied',
+      deadline: addDaysToIsoDate(today, 12),
+    },
+    {
+      id: 'app-4',
+      company: 'Microsoft',
+      role: 'SWE Intern',
+      status: 'wishlist',
+      deadline: addDaysToIsoDate(today, 16),
+    },
+  ]
+}
 
-export function createInitialCampusState(): CampusState {
+export const INITIAL_APPLICATIONS: PlacementApplication[] = buildInitialApplications()
+
+export function createInitialCampusState(today = getTodayDateString()): CampusState {
   return {
     subjects: INITIAL_SUBJECTS.map((item) => ({ ...item })),
-    tasks: INITIAL_TASKS.map((item) => ({ ...item })),
+    tasks: buildInitialTasks(today),
     skills: INITIAL_PLACEMENT_SKILLS.map((item) => ({ ...item })),
-    applications: INITIAL_APPLICATIONS.map((item) => ({ ...item })),
+    applications: buildInitialApplications(today),
   }
 }

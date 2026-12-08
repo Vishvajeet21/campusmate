@@ -4,6 +4,7 @@ import {
   INITIAL_PLACEMENT_SKILLS,
   INITIAL_SUBJECTS,
   INITIAL_TASKS,
+  getTodayDateString,
 } from '../data/mockData'
 import { computeAttendanceScore, predictAttendanceRisk } from '../utils/attendance'
 import { computeStudentHealthScore } from '../utils/healthScore'
@@ -54,8 +55,9 @@ describe('attendance utils', () => {
 
 describe('planner and placement utils', () => {
   it('computes planner score and remaining hours', () => {
+    const today = getTodayDateString()
     const hours = getRemainingStudyHours(INITIAL_TASKS)
-    const { score, pendingCount } = computePlannerScore(INITIAL_TASKS, '2026-12-08')
+    const { score, pendingCount } = computePlannerScore(INITIAL_TASKS, today)
     expect(hours).toBe(8.5)
     expect(pendingCount).toBe(3)
     expect(score).toBe(50)
@@ -79,7 +81,7 @@ describe('computeStudentHealthScore', () => {
       tasks: INITIAL_TASKS,
       skills: INITIAL_PLACEMENT_SKILLS,
       applications: INITIAL_APPLICATIONS,
-      referenceDate: '2026-12-08',
+      referenceDate: getTodayDateString(),
     })
 
     expect(result.overall).toBeGreaterThanOrEqual(0)

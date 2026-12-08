@@ -41,6 +41,36 @@ describe('useCampusData', () => {
     expect(result.current.tasks).toHaveLength(INITIAL_TASKS.length)
   })
 
+  it('migrates old localStorage tasks missing weightage and effortHours without resetting everything', () => {
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        subjects: INITIAL_SUBJECTS,
+        tasks: [
+          {
+            id: 'legacy-1',
+            title: 'Legacy Task',
+            subject: 'Algorithms',
+            dueDate: '2026-12-15',
+            priority: 'high',
+            status: 'todo',
+            estimatedHours: 3.5,
+            category: 'assignment',
+          },
+        ],
+        skills: INITIAL_PLACEMENT_SKILLS,
+        applications: INITIAL_APPLICATIONS,
+      }),
+    )
+
+    const { result } = renderHook(() => useCampusData())
+
+    expect(result.current.tasks).toHaveLength(1)
+    expect(result.current.tasks[0].title).toBe('Legacy Task')
+    expect(result.current.tasks[0].effortHours).toBe(3.5)
+    expect(result.current.tasks[0].weightage).toBe(8)
+  })
+
   it('supports add, update, delete, and reset for subjects, tasks, skills, and applications', () => {
     const { result } = renderHook(() => useCampusData())
 
@@ -86,7 +116,8 @@ describe('useCampusData', () => {
         dueDate: '2026-12-20',
         priority: 'high',
         status: 'todo',
-        estimatedHours: 2,
+        effortHours: 2,
+        weightage: 8,
         category: 'project',
       })
     })

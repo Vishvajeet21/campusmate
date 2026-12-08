@@ -1,6 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import type { StudyTask } from '../types'
-import { getRemainingStudyHours } from '../utils/planner'
+import { addDaysToIsoDate, getTodayDateString } from '../data/mockData'
+import type { StudyTask, TaskCategory, TaskPriority, TaskStatus } from '../types'
+import {
+  detectClashes,
+  generateStudyPlan,
+  planProgress,
+  priorityScore,
+  sortByPriority,
+} from '../utils/planner'
 
 interface PlannerProps {
   tasks: StudyTask[]
@@ -10,16 +17,72 @@ interface PlannerProps {
   onResetTasks: () => void
 }
 
-const STATUS_STYLES: Record<StudyTask['status'], { label: string; classes: string }> = {
+interface TaskFormErrors {
+  title?: string
+  subject?: string
+  dueDate?: string
+  weightage?: string
+  effortHours?: string
+}
+
+const STATUS_STYLES: Record<TaskStatus, { label: string; classes: string }> = {
   todo: { label: 'To Do', classes: 'bg-slate-100 text-slate-700' },
   'in-progress': { label: 'In Progress', classes: 'bg-sky-100 text-sky-800' },
   done: { label: 'Done', classes: 'bg-emerald-100 text-emerald-800' },
 }
 
-const PRIORITY_STYLES: Record<StudyTask['priority'], string> = {
+const PRIORITY_STYLES: Record<TaskPriority, string> = {
   high: 'text-rose-700 bg-rose-50 border-rose-200',
   medium: 'text-amber-700 bg-amber-50 border-amber-200',
   low: 'text-slate-600 bg-slate-50 border-slate-200',
+}
+
+function validateTaskForm(
+  values: {
+    title: string
+    subject: string
+    dueDate: string
+    weightage: string
+    effortHours: string
+  },
+  today: string,
+): TaskFormErrors {
+  const errors: TaskFormErrors = {}
+
+  if (!values.title.trim()) {
+    errors.title = 'Task title is required.'
+  }
+
+  if (!values.subject.trim()) {
+    errors.subject = 'Subject is required.'
+  }
+
+  if (!values.dueDate.trim()) {
+    errors.dueDate = 'Due date is required.'
+  } else if (values.dueDate < today) {
+    errors.dueDate = 'Due date cannot be in the past.'
+  }
+
+  const weightNum = Number(values.weightage)
+  if (
+    values.weightage.trim() === '' ||
+    !Number.isFinite(weightNum) ||
+    weightNum < 1 ||
+    weightNum > 10
+  ) {
+    errors.weightage = 'Weightage must be between 1 and 10.'
+  }
+
+  const effortNum = Number(values.effortHours)
+  if (
+    values.effortHours.trim() === '' ||
+    !Number.isFinite(effortNum) ||
+    effortNum <= 0
+  ) {
+    errors.effortHours = 'Effort must be greater than 0 hours.'
+  }
+
+  return errors
 }
 
 export function Planner({
@@ -29,22 +92,52 @@ export function Planner({
   onDeleteTask,
   onResetTasks,
 }: PlannerProps) {
-  const [statusFilter, setStatusFilter] = useState<'all' | StudyTask['status']>('all')
+  const today = getTodayDateString()
+  const [statusFilter, setStatusFilter] = useState<'all' | TaskStatus>('all')
+  const [hoursPerDay, setHoursPerDay] = useState(4)
+  const [hoursPerDayInput, setHoursPerDayInput] = useState('4')
+  const [hoursPerDayError, setHoursPerDayError] = useState<string | null>(null)
+
   const [title, setTitle] = useState('')
   const [subject, setSubject] = useState('')
-  const [dueDate, setDueDate] = useState('2026-12-15')
-  const [priority, setPriority] = useState<StudyTask['priority']>('medium')
-  const [estimatedHours, setEstimatedHours] = useState('2')
+  const [dueDate, setDueDate] = useState(() => addDaysToIsoDate(today, 2))
+  const [priority, setPriority] = useState<TaskPriority>('medium')
+  const [category, setCategory] = useState<TaskCategory>('revision')
+  const [weightage, setWeightage] = useState('6')
+  const [effortHours, setEffortHours] = useState('2')
+  const [formErrors, setFormErrors] = useState<TaskFormErrors>({})
 
-  const filteredTasks = tasks.filter((t) =>
+  const sortedTasks = sortByPriority(tasks, today)
+  const filteredTasks = sortedTasks.filter((t) =>
     statusFilter === 'all' ? true : t.status === statusFilter,
   )
 
-  const remainingHours = getRemainingStudyHours(tasks)
+  const clashes = detectClashes(tasks)
+  const studyPlan = generateStudyPlan(tasks, today, hoursPerDay)
+  const progress = planProgress(tasks)
+
+  function handleHoursPerDayChange(rawValue: string) {
+    setHoursPerDayInput(rawValue)
+    const parsed = Number(rawValue)
+    if (rawValue.trim() === '' || !Number.isFinite(parsed) || parsed <= 0 || parsed > 16) {
+      setHoursPerDayError('Hours per day must be between 0.5 and 16.')
+      return
+    }
+    setHoursPerDayError(null)
+    setHoursPerDay(parsed)
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!title.trim() || !subject.trim()) return
+    const validationErrors = validateTaskForm(
+      { title, subject, dueDate, weightage, effortHours },
+      today,
+    )
+    setFormErrors(validationErrors)
+    if (Object.keys(validationErrors).length > 0) return
+
+    const weightNum = Math.round(Number(weightage))
+    const effortNum = Number(effortHours)
 
     onAddTask({
       title: title.trim(),
@@ -52,33 +145,59 @@ export function Planner({
       dueDate,
       priority,
       status: 'todo',
-      estimatedHours: Math.max(0.5, Number(estimatedHours) || 1),
-      category: 'revision',
+      effortHours: effortNum,
+      weightage: weightNum,
+      category,
     })
 
     setTitle('')
     setSubject('')
-    setEstimatedHours('2')
+    setDueDate(addDaysToIsoDate(today, 2))
+    setWeightage('6')
+    setEffortHours('2')
+    setFormErrors({})
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Study & Deadline Planner
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Track assignments, exam prep, and project milestones. Click status badges to progress
-            tasks.
+            Priority-ranked tasks, clash detection, and an automated 7-day study schedule.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs">
-            <span className="text-slate-500">Remaining Workload: </span>
-            <span className="font-bold text-slate-900">{remainingHours} hrs</span>
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-xs">
+            <label
+              htmlFor="hours-per-day"
+              className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+            >
+              Hours per day
+            </label>
+            <div className="mt-1 flex items-center gap-1.5">
+              <input
+                id="hours-per-day"
+                type="number"
+                step="0.5"
+                min="0.5"
+                max="16"
+                value={hoursPerDayInput}
+                onChange={(e) => handleHoursPerDayChange(e.target.value)}
+                className="w-20 rounded-md border border-slate-200 px-2 py-1 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
+              />
+              <span className="text-xs font-medium text-slate-500">hrs/day</span>
+            </div>
+            {hoursPerDayError && (
+              <p role="alert" className="mt-1 text-xs text-rose-600">
+                {hoursPerDayError}
+              </p>
+            )}
           </div>
+
           <button
             type="button"
             onClick={onResetTasks}
@@ -89,60 +208,194 @@ export function Planner({
         </div>
       </div>
 
+      {/* Plan Progress Summary */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div>
+            <h2 className="font-semibold text-slate-900">Study Plan Progress</h2>
+            <p className="text-xs text-slate-500">
+              {progress.completedHours}h completed of {progress.plannedHours}h planned (
+              {progress.remainingHours}h remaining)
+            </p>
+          </div>
+          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
+            {progress.percentage}% Complete
+          </span>
+        </div>
+        <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div
+            className="h-full rounded-full bg-indigo-600 transition-all"
+            style={{ width: `${progress.percentage}%` }}
+          />
+        </div>
+      </section>
+
+      {/* Clash Warnings */}
+      {clashes.length > 0 && (
+        <section
+          aria-label="Schedule clash warnings"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
+        >
+          <h2 className="text-sm font-bold text-amber-900">
+            Schedule Clash Warnings ({clashes.length})
+          </h2>
+          <ul className="mt-2 space-y-1.5 text-xs">
+            {clashes.map((clash) => (
+              <li key={clash.date} className="flex flex-wrap items-center gap-2">
+                <span className="rounded bg-amber-200/70 px-2 py-0.5 font-semibold">
+                  {clash.date}
+                </span>
+                <span>{clash.reasons.join(' ')}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Add Task */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
         <h2 className="text-base font-semibold text-slate-900">Add Study Task / Deadline</h2>
-        <form onSubmit={handleSubmit} className="mt-3 grid gap-3 sm:grid-cols-6">
-          <input
-            type="text"
-            placeholder="Task title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none sm:col-span-2"
-          />
-          <input
-            type="text"
-            placeholder="Subject"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            required
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-          />
-          <input
-            type="date"
-            aria-label="Due date"
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-          />
-          <div className="flex gap-2">
+        <form noValidate onSubmit={handleSubmit} className="mt-3 grid gap-3 sm:grid-cols-6">
+          <div className="sm:col-span-2">
+            <label htmlFor="task-title" className="mb-1 block text-xs font-medium text-slate-600">
+              Task Title
+            </label>
+            <input
+              id="task-title"
+              type="text"
+              placeholder="e.g. Revise Graph Algorithms"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            {formErrors.title && (
+              <p role="alert" className="mt-1 text-xs text-rose-600">
+                {formErrors.title}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="task-subject" className="mb-1 block text-xs font-medium text-slate-600">
+              Subject
+            </label>
+            <input
+              id="task-subject"
+              type="text"
+              placeholder="e.g. CS301"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            {formErrors.subject && (
+              <p role="alert" className="mt-1 text-xs text-rose-600">
+                {formErrors.subject}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="task-due-date" className="mb-1 block text-xs font-medium text-slate-600">
+              Due Date
+            </label>
+            <input
+              id="task-due-date"
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            {formErrors.dueDate && (
+              <p role="alert" className="mt-1 text-xs text-rose-600">
+                {formErrors.dueDate}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="task-weightage"
+              className="mb-1 block text-xs font-medium text-slate-600"
+            >
+              Weightage (1–10)
+            </label>
+            <input
+              id="task-weightage"
+              type="number"
+              min="1"
+              max="10"
+              value={weightage}
+              onChange={(e) => setWeightage(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            {formErrors.weightage && (
+              <p role="alert" className="mt-1 text-xs text-rose-600">
+                {formErrors.weightage}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="task-effort" className="mb-1 block text-xs font-medium text-slate-600">
+              Effort (hrs)
+            </label>
+            <input
+              id="task-effort"
+              type="number"
+              step="0.5"
+              min="0.5"
+              value={effortHours}
+              onChange={(e) => setEffortHours(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            {formErrors.effortHours && (
+              <p role="alert" className="mt-1 text-xs text-rose-600">
+                {formErrors.effortHours}
+              </p>
+            )}
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="task-category" className="mb-1 block text-xs font-medium text-slate-600">
+              Category
+            </label>
             <select
-              aria-label="Priority"
+              id="task-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as TaskCategory)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            >
+              <option value="revision">Revision</option>
+              <option value="assignment">Assignment</option>
+              <option value="exam">Exam</option>
+              <option value="project">Project</option>
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="task-priority" className="mb-1 block text-xs font-medium text-slate-600">
+              Priority Label
+            </label>
+            <select
+              id="task-priority"
               value={priority}
-              onChange={(e) => setPriority(e.target.value as StudyTask['priority'])}
-              className="w-full rounded-lg border border-slate-200 px-2 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              onChange={(e) => setPriority(e.target.value as TaskPriority)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
             >
               <option value="high">High</option>
               <option value="medium">Medium</option>
               <option value="low">Low</option>
             </select>
-            <input
-              type="number"
-              step="0.5"
-              min="0.5"
-              aria-label="Estimated hours"
-              value={estimatedHours}
-              onChange={(e) => setEstimatedHours(e.target.value)}
-              className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-            />
           </div>
-          <button
-            type="submit"
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
-          >
-            Add Task
-          </button>
+
+          <div className="flex items-end sm:col-span-2">
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            >
+              Add Task
+            </button>
+          </div>
         </form>
       </section>
 
@@ -164,17 +417,29 @@ export function Planner({
         ))}
       </div>
 
-      {/* Task List */}
+      {/* Priority-Sorted Task List */}
       <div className="space-y-3">
         {filteredTasks.map((task) => {
           const statusStyle = STATUS_STYLES[task.status]
+          const isOverdue = task.status !== 'done' && task.dueDate < today
+          const score = priorityScore(task, today)
+
           return (
             <div
               key={task.id}
-              className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
+              className={`flex flex-col justify-between gap-3 rounded-xl border p-4 shadow-xs sm:flex-row sm:items-center ${
+                isOverdue
+                  ? 'border-rose-300 bg-rose-50/70'
+                  : 'border-slate-200 bg-white'
+              }`}
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
+                  {isOverdue && (
+                    <span className="rounded-md bg-rose-600 px-2 py-0.5 text-[11px] font-bold uppercase text-white">
+                      Overdue
+                    </span>
+                  )}
                   <span
                     className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold uppercase ${
                       PRIORITY_STYLES[task.priority]
@@ -182,11 +447,18 @@ export function Planner({
                   >
                     {task.priority}
                   </span>
+                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                    Score {score}
+                  </span>
                   <span className="text-xs font-medium text-indigo-600">{task.subject}</span>
                   <span className="text-xs text-slate-400">·</span>
-                  <span className="text-xs text-slate-500">Due {task.dueDate}</span>
+                  <span className="text-xs uppercase text-slate-500">{task.category}</span>
                   <span className="text-xs text-slate-400">·</span>
-                  <span className="text-xs text-slate-500">{task.estimatedHours}h</span>
+                  <span className="text-xs text-slate-600">Due {task.dueDate}</span>
+                  <span className="text-xs text-slate-400">·</span>
+                  <span className="text-xs text-slate-600">
+                    {task.effortHours}h · Weight {task.weightage}/10
+                  </span>
                 </div>
                 <h3
                   className={`text-sm font-semibold ${
@@ -224,6 +496,72 @@ export function Planner({
           </div>
         )}
       </div>
+
+      {/* 7-Day Study Plan */}
+      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">7-Day Study Plan</h2>
+            <p className="text-xs text-slate-500">
+              Spreads incomplete effort across the next 7 days before due dates (earliest
+              deadlines first, up to {hoursPerDay}h/day).
+            </p>
+          </div>
+          <span className="text-xs font-semibold text-slate-700">
+            Scheduled: {studyPlan.totalPlannedHours}h
+          </span>
+        </div>
+
+        {studyPlan.totalUnscheduledHours > 0 && (
+          <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
+            <p className="font-semibold">
+              {studyPlan.totalUnscheduledHours}h could not fit within {hoursPerDay}h/day before
+              deadlines:
+            </p>
+            <ul className="mt-1 list-disc pl-5">
+              {studyPlan.unscheduledTasks.map((item) => (
+                <li key={item.taskId}>
+                  {item.title} ({item.unscheduledHours}h unscheduled, due {item.dueDate})
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
+          {studyPlan.days.map((day, index) => (
+            <div
+              key={day.date}
+              className="flex flex-col justify-between rounded-lg border border-slate-200 bg-slate-50 p-3"
+            >
+              <div>
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
+                  <span>{index === 0 ? 'Today' : day.date.slice(5)}</span>
+                  <span className="text-indigo-700">
+                    {day.plannedHours}/{day.capacityHours}h
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400">{day.date}</p>
+
+                <ul className="mt-2.5 space-y-1.5">
+                  {day.allocations.map((alloc) => (
+                    <li
+                      key={`${day.date}-${alloc.taskId}`}
+                      className="rounded border border-slate-200 bg-white p-1.5 text-[11px]"
+                    >
+                      <p className="line-clamp-2 font-medium text-slate-800">{alloc.title}</p>
+                      <p className="mt-0.5 font-semibold text-indigo-600">{alloc.hours}h</p>
+                    </li>
+                  ))}
+                  {day.allocations.length === 0 && (
+                    <li className="text-[11px] text-slate-400">Free capacity</li>
+                  )}
+                </ul>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }

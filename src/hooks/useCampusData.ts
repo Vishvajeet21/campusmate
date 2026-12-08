@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  INITIAL_APPLICATIONS,
   INITIAL_PLACEMENT_SKILLS,
   INITIAL_SUBJECTS,
-  INITIAL_TASKS,
+  buildInitialApplications,
+  buildInitialTasks,
   createInitialCampusState,
+  getTodayDateString,
 } from '../data/mockData'
 import type {
   ApplicationStatus,
@@ -62,70 +63,162 @@ function isFiniteNonNegative(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 
-function isValidSubject(value: unknown): value is SubjectAttendance {
-  if (!isPlainObject(value)) return false
-  return (
-    isNonEmptyString(value.id) &&
-    isNonEmptyString(value.code) &&
-    isNonEmptyString(value.name) &&
-    isFiniteNonNegative(value.attended) &&
-    isFiniteNonNegative(value.total) &&
-    value.attended <= value.total &&
+function migrateSubject(value: unknown): SubjectAttendance | null {
+  if (!isPlainObject(value)) return null
+  if (
+    !isNonEmptyString(value.id) ||
+    !isNonEmptyString(value.code) ||
+    !isNonEmptyString(value.name) ||
+    !isFiniteNonNegative(value.attended) ||
+    !isFiniteNonNegative(value.total) ||
+    value.attended > value.total
+  ) {
+    return null
+  }
+
+  const targetPercentage =
     isFiniteNonNegative(value.targetPercentage) &&
     value.targetPercentage > 0 &&
-    value.targetPercentage <= 100 &&
-    isFiniteNonNegative(value.credits)
-  )
+    value.targetPercentage <= 100
+      ? value.targetPercentage
+      : 75
+
+  const credits = isFiniteNonNegative(value.credits) ? value.credits : 3
+
+  return {
+    id: value.id,
+    code: value.code,
+    name: value.name,
+    attended: value.attended,
+    total: value.total,
+    targetPercentage,
+    credits,
+  }
 }
 
-function isValidTask(value: unknown): value is StudyTask {
-  if (!isPlainObject(value)) return false
-  return (
-    isNonEmptyString(value.id) &&
-    isNonEmptyString(value.title) &&
-    isNonEmptyString(value.subject) &&
-    typeof value.dueDate === 'string' &&
-    VALID_PRIORITIES.includes(value.priority as TaskPriority) &&
-    VALID_TASK_STATUSES.includes(value.status as TaskStatus) &&
-    isFiniteNonNegative(value.estimatedHours) &&
-    VALID_TASK_CATEGORIES.includes(value.category as TaskCategory)
-  )
+function inferWeightageFromPriority(priority: TaskPriority): number {
+  if (priority === 'high') return 8
+  if (priority === 'low') return 3
+  return 5
 }
 
-function isValidSkill(value: unknown): value is PlacementSkill {
-  if (!isPlainObject(value)) return false
-  return (
-    isNonEmptyString(value.id) &&
-    isNonEmptyString(value.name) &&
-    VALID_SKILL_CATEGORIES.includes(value.category as SkillCategory) &&
-    isFiniteNonNegative(value.completed) &&
-    isFiniteNonNegative(value.target)
+function migrateTask(value: unknown): StudyTask | null {
+  if (!isPlainObject(value)) return null
+  if (!isNonEmptyString(value.title) || !isNonEmptyString(value.subject)) {
+    return null
+  }
+
+  const priority: TaskPriority = VALID_PRIORITIES.includes(
+    value.priority as TaskPriority,
   )
+    ? (value.priority as TaskPriority)
+    : 'medium'
+
+  const status: TaskStatus = VALID_TASK_STATUSES.includes(value.status as TaskStatus)
+    ? (value.status as TaskStatus)
+    : 'todo'
+
+  const category: TaskCategory = VALID_TASK_CATEGORIES.includes(
+    value.category as TaskCategory,
+  )
+    ? (value.category as TaskCategory)
+    : 'revision'
+
+  const dueDate =
+    typeof value.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.dueDate)
+      ? value.dueDate
+      : getTodayDateString()
+
+  const effortHours =
+    typeof value.effortHours === 'number' &&
+    Number.isFinite(value.effortHours) &&
+    value.effortHours > 0
+      ? value.effortHours
+      : typeof value.estimatedHours === 'number' &&
+          Number.isFinite(value.estimatedHours) &&
+          value.estimatedHours > 0
+        ? value.estimatedHours
+        : 2
+
+  const weightage =
+    typeof value.weightage === 'number' && Number.isFinite(value.weightage)
+      ? Math.max(1, Math.min(10, Math.round(value.weightage)))
+      : inferWeightageFromPriority(priority)
+
+  return {
+    id: isNonEmptyString(value.id) ? value.id : createId('task'),
+    title: value.title,
+    subject: value.subject,
+    dueDate,
+    priority,
+    status,
+    effortHours,
+    weightage,
+    category,
+  }
 }
 
-function isValidApplication(value: unknown): value is PlacementApplication {
-  if (!isPlainObject(value)) return false
-  return (
-    isNonEmptyString(value.id) &&
-    isNonEmptyString(value.company) &&
-    isNonEmptyString(value.role) &&
-    VALID_APPLICATION_STATUSES.includes(value.status as ApplicationStatus) &&
-    typeof value.deadline === 'string'
-  )
+function migrateSkill(value: unknown): PlacementSkill | null {
+  if (!isPlainObject(value)) return null
+  if (
+    !isNonEmptyString(value.id) ||
+    !isNonEmptyString(value.name) ||
+    !VALID_SKILL_CATEGORIES.includes(value.category as SkillCategory) ||
+    !isFiniteNonNegative(value.completed) ||
+    !isFiniteNonNegative(value.target)
+  ) {
+    return null
+  }
+
+  return {
+    id: value.id,
+    name: value.name,
+    category: value.category as SkillCategory,
+    completed: value.completed,
+    target: value.target,
+  }
 }
 
-export function isValidCampusState(value: unknown): value is CampusState {
-  if (!isPlainObject(value)) return false
-  return (
-    Array.isArray(value.subjects) &&
-    value.subjects.every(isValidSubject) &&
-    Array.isArray(value.tasks) &&
-    value.tasks.every(isValidTask) &&
-    Array.isArray(value.skills) &&
-    value.skills.every(isValidSkill) &&
-    Array.isArray(value.applications) &&
-    value.applications.every(isValidApplication)
-  )
+function migrateApplication(value: unknown): PlacementApplication | null {
+  if (!isPlainObject(value)) return null
+  if (
+    !isNonEmptyString(value.id) ||
+    !isNonEmptyString(value.company) ||
+    !isNonEmptyString(value.role) ||
+    !VALID_APPLICATION_STATUSES.includes(value.status as ApplicationStatus) ||
+    typeof value.deadline !== 'string'
+  ) {
+    return null
+  }
+
+  return {
+    id: value.id,
+    company: value.company,
+    role: value.role,
+    status: value.status as ApplicationStatus,
+    deadline: value.deadline,
+  }
+}
+
+function migrateCollection<T>(
+  rawList: unknown,
+  migrator: (item: unknown) => T | null,
+  fallback: T[],
+): { items: T[]; changed: boolean } {
+  if (!Array.isArray(rawList)) {
+    return { items: fallback, changed: true }
+  }
+
+  const migrated: T[] = []
+  for (const item of rawList) {
+    const converted = migrator(item)
+    if (!converted) {
+      return { items: fallback, changed: true }
+    }
+    migrated.push(converted)
+  }
+
+  return { items: migrated, changed: false }
 }
 
 function writeStoredState(state: CampusState): void {
@@ -150,12 +243,37 @@ function loadInitialState(): CampusState {
     }
 
     const parsed: unknown = JSON.parse(raw)
-    if (!isValidCampusState(parsed)) {
+    if (!isPlainObject(parsed)) {
       writeStoredState(defaults)
       return defaults
     }
 
-    return parsed
+    const subjectsRes = migrateCollection(
+      parsed.subjects,
+      migrateSubject,
+      defaults.subjects,
+    )
+    const tasksRes = migrateCollection(parsed.tasks, migrateTask, defaults.tasks)
+    const skillsRes = migrateCollection(
+      parsed.skills,
+      migrateSkill,
+      defaults.skills,
+    )
+    const appsRes = migrateCollection(
+      parsed.applications,
+      migrateApplication,
+      defaults.applications,
+    )
+
+    const nextState: CampusState = {
+      subjects: subjectsRes.items,
+      tasks: tasksRes.items,
+      skills: skillsRes.items,
+      applications: appsRes.items,
+    }
+
+    writeStoredState(nextState)
+    return nextState
   } catch {
     writeStoredState(defaults)
     return defaults
@@ -169,6 +287,8 @@ export function useCampusData() {
     writeStoredState(state)
   }, [state])
 
+  const today = getTodayDateString()
+
   const health = useMemo(
     () =>
       computeStudentHealthScore({
@@ -176,8 +296,9 @@ export function useCampusData() {
         tasks: state.tasks,
         skills: state.skills,
         applications: state.applications,
+        referenceDate: today,
       }),
-    [state],
+    [state, today],
   )
 
   // Subjects CRUD + Reset
@@ -262,7 +383,7 @@ export function useCampusData() {
   function resetTasks() {
     setState((prev) => ({
       ...prev,
-      tasks: INITIAL_TASKS.map((item) => ({ ...item })),
+      tasks: buildInitialTasks(),
     }))
   }
 
@@ -361,7 +482,7 @@ export function useCampusData() {
   function resetApplications() {
     setState((prev) => ({
       ...prev,
-      applications: INITIAL_APPLICATIONS.map((item) => ({ ...item })),
+      applications: buildInitialApplications(),
     }))
   }
 

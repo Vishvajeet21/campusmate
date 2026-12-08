@@ -28,8 +28,55 @@ export interface StudyTask {
   dueDate: string
   priority: TaskPriority
   status: TaskStatus
-  estimatedHours: number
+  effortHours: number
+  weightage: number
   category: TaskCategory
+}
+
+export interface ClashWarning {
+  date: string
+  totalHours: number
+  examCount: number
+  exceedsHours: boolean
+  multipleExams: boolean
+  reasons: string[]
+  taskIds: string[]
+}
+
+export interface StudyPlanAllocation {
+  taskId: string
+  title: string
+  subject: string
+  dueDate: string
+  hours: number
+}
+
+export interface StudyPlanDay {
+  date: string
+  plannedHours: number
+  capacityHours: number
+  allocations: StudyPlanAllocation[]
+}
+
+export interface UnscheduledTaskHours {
+  taskId: string
+  title: string
+  dueDate: string
+  unscheduledHours: number
+}
+
+export interface StudyPlanResult {
+  days: StudyPlanDay[]
+  totalPlannedHours: number
+  totalUnscheduledHours: number
+  unscheduledTasks: UnscheduledTaskHours[]
+}
+
+export interface PlanProgressSummary {
+  completedHours: number
+  plannedHours: number
+  remainingHours: number
+  percentage: number
 }
 
 export type SkillCategory =
