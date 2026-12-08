@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import type { StudentHealthBreakdown } from '../utils/healthScore'
+import type { StudentHealthBreakdown } from '../types'
 
 interface NavbarProps {
   health: StudentHealthBreakdown

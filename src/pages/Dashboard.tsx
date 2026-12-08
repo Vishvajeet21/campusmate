@@ -9,8 +9,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type { PlacementApplication, StudyTask, SubjectAttendance } from '../data/mockData'
-import { predictAttendanceRisk, type StudentHealthBreakdown } from '../utils/healthScore'
+import type {
+  PlacementApplication,
+  StudentHealthBreakdown,
+  StudyTask,
+  SubjectAttendance,
+} from '../types'
+import { predictAttendanceRisk } from '../utils/attendance'
 
 interface DashboardProps {
   health: StudentHealthBreakdown
@@ -75,7 +80,7 @@ export function Dashboard({
           onClick={onResetDemo}
           className="self-start rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
         >
-          Reset Demo Data
+          Reset to Sample Data
         </button>
       </div>
 

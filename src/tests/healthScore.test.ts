@@ -5,9 +5,12 @@ import {
   INITIAL_SUBJECTS,
   INITIAL_TASKS,
 } from '../data/mockData'
-import { computeStudentHealthScore, predictAttendanceRisk } from '../utils/healthScore'
+import { computeAttendanceScore, predictAttendanceRisk } from '../utils/attendance'
+import { computeStudentHealthScore } from '../utils/healthScore'
+import { computePlacementScore, getSkillProgressPercentage } from '../utils/placement'
+import { computePlannerScore, getRemainingStudyHours } from '../utils/planner'
 
-describe('predictAttendanceRisk', () => {
+describe('attendance utils', () => {
   it('computes safe skip buffer when above target', () => {
     const prediction = predictAttendanceRisk({
       id: '1',
@@ -40,6 +43,32 @@ describe('predictAttendanceRisk', () => {
     expect(prediction.riskLevel).toBe('danger')
     expect(prediction.safeToSkip).toBe(0)
     expect(prediction.classesNeeded).toBe(4)
+  })
+
+  it('computes aggregate attendance score and at-risk count', () => {
+    const { score, atRiskCount } = computeAttendanceScore(INITIAL_SUBJECTS)
+    expect(score).toBeGreaterThan(0)
+    expect(atRiskCount).toBe(2)
+  })
+})
+
+describe('planner and placement utils', () => {
+  it('computes planner score and remaining hours', () => {
+    const hours = getRemainingStudyHours(INITIAL_TASKS)
+    const { score, pendingCount } = computePlannerScore(INITIAL_TASKS, '2026-12-08')
+    expect(hours).toBe(8.5)
+    expect(pendingCount).toBe(3)
+    expect(score).toBe(50)
+  })
+
+  it('computes skill progress and placement score', () => {
+    expect(getSkillProgressPercentage(INITIAL_PLACEMENT_SKILLS[0])).toBe(77)
+    const { score, readinessPercentage } = computePlacementScore(
+      INITIAL_PLACEMENT_SKILLS,
+      INITIAL_APPLICATIONS,
+    )
+    expect(readinessPercentage).toBeGreaterThan(0)
+    expect(score).toBeLessThanOrEqual(100)
   })
 })
 

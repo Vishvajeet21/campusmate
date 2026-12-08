@@ -10,13 +10,15 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type { SubjectAttendance } from '../data/mockData'
-import { predictAttendanceRisk, type RiskLevel } from '../utils/healthScore'
+import type { RiskLevel, SubjectAttendance } from '../types'
+import { predictAttendanceRisk } from '../utils/attendance'
 
 interface AttendanceProps {
   subjects: SubjectAttendance[]
   onRecordAttendance: (subjectId: string, present: boolean) => void
   onAddSubject: (subject: Omit<SubjectAttendance, 'id'>) => void
+  onDeleteSubject: (subjectId: string) => void
+  onResetSubjects: () => void
 }
 
 const RISK_BADGES: Record<RiskLevel, { label: string; classes: string; barColor: string }> = {
@@ -41,6 +43,8 @@ export function Attendance({
   subjects,
   onRecordAttendance,
   onAddSubject,
+  onDeleteSubject,
+  onResetSubjects,
 }: AttendanceProps) {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -84,14 +88,23 @@ export function Attendance({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Attendance Risk Predictor
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Log classes and instantly see how many lectures you can safely skip or must attend to
-          stay above 75%.
-        </p>
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Attendance Risk Predictor
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Log classes and instantly see how many lectures you can safely skip or must attend to
+            stay above 75%.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onResetSubjects}
+          className="self-start rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+        >
+          Reset to sample data
+        </button>
       </div>
 
       {/* Chart */}
@@ -185,6 +198,14 @@ export function Attendance({
                   className="flex-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
                 >
                   + Absent
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteSubject(subject.id)}
+                  aria-label={`Delete ${subject.name}`}
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                >
+                  Delete
                 </button>
               </div>
             </div>

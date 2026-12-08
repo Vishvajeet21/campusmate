@@ -14,15 +14,22 @@ export function AppRoutes() {
     skills,
     applications,
     health,
-    recordAttendance,
     addSubject,
-    cycleTaskStatus,
+    deleteSubject,
+    resetSubjects,
+    recordAttendance,
     addTask,
     deleteTask,
+    resetTasks,
+    cycleTaskStatus,
+    deleteSkill,
+    resetSkills,
     updateSkillProgress,
-    updateApplicationStatus,
     addApplication,
-    resetDemoData,
+    deleteApplication,
+    resetApplications,
+    updateApplicationStatus,
+    resetToSampleData,
   } = useCampusData()
 
   return (
@@ -38,7 +45,7 @@ export function AppRoutes() {
                 subjects={subjects}
                 tasks={tasks}
                 applications={applications}
-                onResetDemo={resetDemoData}
+                onResetDemo={resetToSampleData}
               />
             }
           />
@@ -49,6 +56,8 @@ export function AppRoutes() {
                 subjects={subjects}
                 onRecordAttendance={recordAttendance}
                 onAddSubject={addSubject}
+                onDeleteSubject={deleteSubject}
+                onResetSubjects={resetSubjects}
               />
             }
           />
@@ -60,6 +69,7 @@ export function AppRoutes() {
                 onCycleStatus={cycleTaskStatus}
                 onAddTask={addTask}
                 onDeleteTask={deleteTask}
+                onResetTasks={resetTasks}
               />
             }
           />
@@ -71,8 +81,12 @@ export function AppRoutes() {
                 applications={applications}
                 readinessPercentage={health.readinessPercentage}
                 onUpdateSkill={updateSkillProgress}
+                onDeleteSkill={deleteSkill}
+                onResetSkills={resetSkills}
                 onUpdateApplicationStatus={updateApplicationStatus}
                 onAddApplication={addApplication}
+                onDeleteApplication={deleteApplication}
+                onResetApplications={resetApplications}
               />
             }
           />

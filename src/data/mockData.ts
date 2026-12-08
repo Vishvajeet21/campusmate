@@ -1,39 +1,10 @@
-export interface SubjectAttendance {
-  id: string
-  code: string
-  name: string
-  attended: number
-  total: number
-  targetPercentage: number
-  credits: number
-}
-
-export interface StudyTask {
-  id: string
-  title: string
-  subject: string
-  dueDate: string
-  priority: 'high' | 'medium' | 'low'
-  status: 'todo' | 'in-progress' | 'done'
-  estimatedHours: number
-  category: 'assignment' | 'exam' | 'project' | 'revision'
-}
-
-export interface PlacementSkill {
-  id: string
-  name: string
-  category: 'DSA' | 'Core CS' | 'System Design' | 'Projects' | 'Mock Interviews'
-  completed: number
-  target: number
-}
-
-export interface PlacementApplication {
-  id: string
-  company: string
-  role: string
-  status: 'wishlist' | 'applied' | 'interview' | 'offer'
-  deadline: string
-}
+import type {
+  CampusState,
+  PlacementApplication,
+  PlacementSkill,
+  StudyTask,
+  SubjectAttendance,
+} from '../types'
 
 export const INITIAL_SUBJECTS: SubjectAttendance[] = [
   {
@@ -150,3 +121,12 @@ export const INITIAL_APPLICATIONS: PlacementApplication[] = [
   { id: 'app-3', company: 'Google', role: 'STEP / SWE Intern', status: 'applied', deadline: '2026-12-20' },
   { id: 'app-4', company: 'Microsoft', role: 'SWE Intern', status: 'wishlist', deadline: '2026-12-24' },
 ]
+
+export function createInitialCampusState(): CampusState {
+  return {
+    subjects: INITIAL_SUBJECTS.map((item) => ({ ...item })),
+    tasks: INITIAL_TASKS.map((item) => ({ ...item })),
+    skills: INITIAL_PLACEMENT_SKILLS.map((item) => ({ ...item })),
+    applications: INITIAL_APPLICATIONS.map((item) => ({ ...item })),
+  }
+}

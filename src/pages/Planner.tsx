@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import type { StudyTask } from '../data/mockData'
+import type { StudyTask } from '../types'
+import { getRemainingStudyHours } from '../utils/planner'
 
 interface PlannerProps {
   tasks: StudyTask[]
   onCycleStatus: (taskId: string) => void
   onAddTask: (task: Omit<StudyTask, 'id'>) => void
   onDeleteTask: (taskId: string) => void
+  onResetTasks: () => void
 }
 
 const STATUS_STYLES: Record<StudyTask['status'], { label: string; classes: string }> = {
@@ -25,6 +27,7 @@ export function Planner({
   onCycleStatus,
   onAddTask,
   onDeleteTask,
+  onResetTasks,
 }: PlannerProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | StudyTask['status']>('all')
   const [title, setTitle] = useState('')
@@ -37,9 +40,7 @@ export function Planner({
     statusFilter === 'all' ? true : t.status === statusFilter,
   )
 
-  const remainingHours = tasks
-    .filter((t) => t.status !== 'done')
-    .reduce((sum, t) => sum + t.estimatedHours, 0)
+  const remainingHours = getRemainingStudyHours(tasks)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -73,11 +74,18 @@ export function Planner({
           </p>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
-          <div>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs">
             <span className="text-slate-500">Remaining Workload: </span>
             <span className="font-bold text-slate-900">{remainingHours} hrs</span>
           </div>
+          <button
+            type="button"
+            onClick={onResetTasks}
+            className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+          >
+            Reset to sample data
+          </button>
         </div>
       </div>
 

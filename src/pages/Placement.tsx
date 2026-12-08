@@ -8,18 +8,20 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type { PlacementApplication, PlacementSkill } from '../data/mockData'
+import type { ApplicationStatus, PlacementApplication, PlacementSkill } from '../types'
+import { getSkillProgressPercentage } from '../utils/placement'
 
 interface PlacementProps {
   skills: PlacementSkill[]
   applications: PlacementApplication[]
   readinessPercentage: number
   onUpdateSkill: (skillId: string, delta: number) => void
-  onUpdateApplicationStatus: (
-    appId: string,
-    status: PlacementApplication['status'],
-  ) => void
+  onDeleteSkill: (skillId: string) => void
+  onResetSkills: () => void
+  onUpdateApplicationStatus: (appId: string, status: ApplicationStatus) => void
   onAddApplication: (app: Omit<PlacementApplication, 'id'>) => void
+  onDeleteApplication: (appId: string) => void
+  onResetApplications: () => void
 }
 
 export function Placement({
@@ -27,8 +29,12 @@ export function Placement({
   applications,
   readinessPercentage,
   onUpdateSkill,
+  onDeleteSkill,
+  onResetSkills,
   onUpdateApplicationStatus,
   onAddApplication,
+  onDeleteApplication,
+  onResetApplications,
 }: PlacementProps) {
   const [company, setCompany] = useState('')
   const [role, setRole] = useState('')
@@ -36,7 +42,7 @@ export function Placement({
 
   const chartData = skills.map((skill) => ({
     name: skill.category,
-    progress: Math.round((skill.completed / Math.max(1, skill.target)) * 100),
+    progress: getSkillProgressPercentage(skill),
   }))
 
   function handleAddApp(event: FormEvent<HTMLFormElement>) {
@@ -73,10 +79,19 @@ export function Placement({
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Skill Progress */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <h2 className="text-base font-semibold text-slate-900">Preparation Milestones</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">Preparation Milestones</h2>
+            <button
+              type="button"
+              onClick={onResetSkills}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+            >
+              Reset skills
+            </button>
+          </div>
           <div className="mt-4 space-y-4">
             {skills.map((skill) => {
-              const pct = Math.round((skill.completed / Math.max(1, skill.target)) * 100)
+              const pct = getSkillProgressPercentage(skill)
               return (
                 <div key={skill.id} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
@@ -102,6 +117,14 @@ export function Placement({
                         className="h-6 w-6 rounded border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100"
                       >
                         +
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteSkill(skill.id)}
+                        aria-label={`Delete ${skill.name}`}
+                        className="rounded border border-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        Del
                       </button>
                     </div>
                   </div>
@@ -136,7 +159,16 @@ export function Placement({
 
       {/* Application Pipeline */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <h2 className="text-base font-semibold text-slate-900">Application Pipeline</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-900">Application Pipeline</h2>
+          <button
+            type="button"
+            onClick={onResetApplications}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+          >
+            Reset applications
+          </button>
+        </div>
 
         <form onSubmit={handleAddApp} className="mt-3 grid gap-3 sm:grid-cols-4">
           <input
@@ -177,7 +209,8 @@ export function Placement({
                 <th className="py-2 pr-4">Company</th>
                 <th className="py-2 pr-4">Role</th>
                 <th className="py-2 pr-4">Deadline</th>
-                <th className="py-2">Stage</th>
+                <th className="py-2 pr-4">Stage</th>
+                <th className="py-2 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -186,14 +219,14 @@ export function Placement({
                   <td className="py-3 pr-4 font-semibold text-slate-900">{app.company}</td>
                   <td className="py-3 pr-4 text-slate-600">{app.role}</td>
                   <td className="py-3 pr-4 text-slate-500">{app.deadline}</td>
-                  <td className="py-3">
+                  <td className="py-3 pr-4">
                     <select
                       aria-label={`Stage for ${app.company}`}
                       value={app.status}
                       onChange={(e) =>
                         onUpdateApplicationStatus(
                           app.id,
-                          e.target.value as PlacementApplication['status'],
+                          e.target.value as ApplicationStatus,
                         )
                       }
                       className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
@@ -203,6 +236,16 @@ export function Placement({
                       <option value="interview">Interview</option>
                       <option value="offer">Offer</option>
                     </select>
+                  </td>
+                  <td className="py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onDeleteApplication(app.id)}
+                      aria-label={`Delete ${app.company}`}
+                      className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      Delete
+                    </button>
                   </td>
                 </tr>
               ))}
