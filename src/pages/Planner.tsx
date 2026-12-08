@@ -8,6 +8,12 @@ import {
   priorityScore,
   sortByPriority,
 } from '../utils/planner'
+import {
+  MAX_EFFORT_HOURS,
+  MAX_SUBJECT_LENGTH,
+  MAX_TITLE_LENGTH,
+  isValidIsoDate,
+} from '../utils/validation'
 
 interface PlannerProps {
   tasks: StudyTask[]
@@ -48,18 +54,27 @@ function validateTaskForm(
   today: string,
 ): TaskFormErrors {
   const errors: TaskFormErrors = {}
+  const trimmedTitle = values.title.trim()
+  const trimmedSubject = values.subject.trim()
+  const trimmedDue = values.dueDate.trim()
 
-  if (!values.title.trim()) {
+  if (!trimmedTitle) {
     errors.title = 'Task title is required.'
+  } else if (trimmedTitle.length > MAX_TITLE_LENGTH) {
+    errors.title = `Task title must be at most ${MAX_TITLE_LENGTH} characters.`
   }
 
-  if (!values.subject.trim()) {
+  if (!trimmedSubject) {
     errors.subject = 'Subject is required.'
+  } else if (trimmedSubject.length > MAX_SUBJECT_LENGTH) {
+    errors.subject = `Subject must be at most ${MAX_SUBJECT_LENGTH} characters.`
   }
 
-  if (!values.dueDate.trim()) {
+  if (!trimmedDue) {
     errors.dueDate = 'Due date is required.'
-  } else if (values.dueDate < today) {
+  } else if (!isValidIsoDate(trimmedDue)) {
+    errors.dueDate = 'Enter a valid due date.'
+  } else if (trimmedDue < today) {
     errors.dueDate = 'Due date cannot be in the past.'
   }
 
@@ -80,6 +95,8 @@ function validateTaskForm(
     effortNum <= 0
   ) {
     errors.effortHours = 'Effort must be greater than 0 hours.'
+  } else if (effortNum > MAX_EFFORT_HOURS) {
+    errors.effortHours = `Effort must be at most ${MAX_EFFORT_HOURS} hours.`
   }
 
   return errors
@@ -263,6 +280,7 @@ export function Planner({
             <input
               id="task-title"
               type="text"
+              maxLength={MAX_TITLE_LENGTH}
               placeholder="e.g. Revise Graph Algorithms"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -282,6 +300,7 @@ export function Planner({
             <input
               id="task-subject"
               type="text"
+              maxLength={MAX_SUBJECT_LENGTH}
               placeholder="e.g. CS301"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}

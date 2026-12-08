@@ -20,6 +20,18 @@ import type {
   TaskStatus,
 } from '../types'
 import { computeStudentHealthScore, generateAlerts } from '../utils/healthScore'
+import {
+  MAX_CLASSES_COUNT,
+  MAX_CODE_LENGTH,
+  MAX_COMPANY_LENGTH,
+  MAX_EFFORT_HOURS,
+  MAX_NAME_LENGTH,
+  MAX_ROLE_LENGTH,
+  MAX_SUBJECT_LENGTH,
+  MAX_TITLE_LENGTH,
+  isValidIsoDate,
+  sanitizeText,
+} from '../utils/validation'
 
 export const STORAGE_KEY = 'campusmate_state_v1'
 
@@ -349,10 +361,29 @@ export function useCampusData() {
 
   // Subjects CRUD + Reset
   function addSubject(subject: Omit<SubjectAttendance, 'id'>) {
+    const code = sanitizeText(subject.code, MAX_CODE_LENGTH).toUpperCase()
+    const name = sanitizeText(subject.name, MAX_NAME_LENGTH)
+    if (!code || !name) return
+    const total = Number.isFinite(subject.total)
+      ? Math.max(0, Math.min(MAX_CLASSES_COUNT, Math.round(subject.total)))
+      : 0
+    const attended = Number.isFinite(subject.attended)
+      ? Math.max(0, Math.min(total, Math.round(subject.attended)))
+      : 0
+    const targetPercentage = Number.isFinite(subject.targetPercentage)
+      ? Math.max(50, Math.min(100, Math.round(subject.targetPercentage)))
+      : 75
+    const credits = Number.isFinite(subject.credits)
+      ? Math.max(0, Math.min(20, subject.credits))
+      : 3
+
     const id = createId('sub')
     setState((prev) => ({
       ...prev,
-      subjects: [...prev.subjects, { ...subject, id }],
+      subjects: [
+        ...prev.subjects,
+        { id, code, name, attended, total, targetPercentage, credits },
+      ],
     }))
   }
 
@@ -365,9 +396,15 @@ export function useCampusData() {
       subjects: prev.subjects.map((sub) => {
         if (sub.id !== subjectId) return sub
         const merged = { ...sub, ...updates }
-        const total = Math.max(0, merged.total)
-        const attended = Math.max(0, Math.min(total, merged.attended))
-        return { ...merged, attended, total }
+        const code = sanitizeText(merged.code, MAX_CODE_LENGTH).toUpperCase() || sub.code
+        const name = sanitizeText(merged.name, MAX_NAME_LENGTH) || sub.name
+        const total = Number.isFinite(merged.total)
+          ? Math.max(0, Math.min(MAX_CLASSES_COUNT, Math.round(merged.total)))
+          : sub.total
+        const attended = Number.isFinite(merged.attended)
+          ? Math.max(0, Math.min(total, Math.round(merged.attended)))
+          : Math.min(sub.attended, total)
+        return { ...merged, code, name, attended, total }
       }),
     }))
   }
@@ -403,19 +440,44 @@ export function useCampusData() {
 
   // Tasks CRUD + Reset
   function addTask(task: Omit<StudyTask, 'id'>) {
+    const title = sanitizeText(task.title, MAX_TITLE_LENGTH)
+    const subject = sanitizeText(task.subject, MAX_SUBJECT_LENGTH)
+    if (!title || !subject) return
+    const dueDate = isValidIsoDate(task.dueDate) ? task.dueDate.trim() : today
+    const effortHours = Number.isFinite(task.effortHours)
+      ? Math.max(0.5, Math.min(MAX_EFFORT_HOURS, task.effortHours))
+      : 1
+    const weightage = Number.isFinite(task.weightage)
+      ? Math.max(1, Math.min(10, Math.round(task.weightage)))
+      : 5
+
     const id = createId('task')
     setState((prev) => ({
       ...prev,
-      tasks: [{ ...task, id }, ...prev.tasks],
+      tasks: [
+        { ...task, id, title, subject, dueDate, effortHours, weightage },
+        ...prev.tasks,
+      ],
     }))
   }
 
   function updateTask(taskId: string, updates: Partial<Omit<StudyTask, 'id'>>) {
     setState((prev) => ({
       ...prev,
-      tasks: prev.tasks.map((task) =>
-        task.id === taskId ? { ...task, ...updates } : task,
-      ),
+      tasks: prev.tasks.map((task) => {
+        if (task.id !== taskId) return task
+        const merged = { ...task, ...updates }
+        const title = sanitizeText(merged.title, MAX_TITLE_LENGTH) || task.title
+        const subject = sanitizeText(merged.subject, MAX_SUBJECT_LENGTH) || task.subject
+        const dueDate = isValidIsoDate(merged.dueDate) ? merged.dueDate.trim() : task.dueDate
+        const effortHours = Number.isFinite(merged.effortHours)
+          ? Math.max(0.5, Math.min(MAX_EFFORT_HOURS, merged.effortHours))
+          : task.effortHours
+        const weightage = Number.isFinite(merged.weightage)
+          ? Math.max(1, Math.min(10, Math.round(merged.weightage)))
+          : task.weightage
+        return { ...merged, title, subject, dueDate, effortHours, weightage }
+      }),
     }))
   }
 
@@ -449,10 +511,25 @@ export function useCampusData() {
 
   // Placement Skills CRUD + Reset
   function addSkill(skill: Omit<PlacementSkill, 'id'>) {
+    const name = sanitizeText(skill.name, MAX_NAME_LENGTH)
+    if (!name) return
+    const targetLevel = Number.isFinite(skill.targetLevel)
+      ? Math.max(1, Math.min(5, Math.round(skill.targetLevel)))
+      : 4
+    const currentLevel = Number.isFinite(skill.currentLevel)
+      ? Math.max(0, Math.min(5, Math.round(skill.currentLevel)))
+      : 0
+    const weight = Number.isFinite(skill.weight)
+      ? Math.max(1, Math.min(5, Math.round(skill.weight)))
+      : 3
+
     const id = createId('skill')
     setState((prev) => ({
       ...prev,
-      skills: [...prev.skills, { ...skill, id }],
+      skills: [
+        ...prev.skills,
+        { ...skill, id, name, currentLevel, targetLevel, weight },
+      ],
     }))
   }
 
@@ -465,10 +542,17 @@ export function useCampusData() {
       skills: prev.skills.map((skill) => {
         if (skill.id !== skillId) return skill
         const merged = { ...skill, ...updates }
-        const targetLevel = Math.max(1, Math.min(5, merged.targetLevel))
-        const currentLevel = Math.max(0, Math.min(5, merged.currentLevel))
-        const weight = Math.max(1, Math.min(5, merged.weight))
-        return { ...merged, currentLevel, targetLevel, weight }
+        const name = sanitizeText(merged.name, MAX_NAME_LENGTH) || skill.name
+        const targetLevel = Number.isFinite(merged.targetLevel)
+          ? Math.max(1, Math.min(5, Math.round(merged.targetLevel)))
+          : skill.targetLevel
+        const currentLevel = Number.isFinite(merged.currentLevel)
+          ? Math.max(0, Math.min(5, Math.round(merged.currentLevel)))
+          : skill.currentLevel
+        const weight = Number.isFinite(merged.weight)
+          ? Math.max(1, Math.min(5, Math.round(merged.weight)))
+          : skill.weight
+        return { ...merged, name, currentLevel, targetLevel, weight }
       }),
     }))
   }
@@ -487,23 +571,17 @@ export function useCampusData() {
     }))
   }
 
-  function updateSkillProgress(skillId: string, delta: number) {
-    setState((prev) => ({
-      ...prev,
-      skills: prev.skills.map((skill) => {
-        if (skill.id !== skillId) return skill
-        const currentLevel = Math.max(0, Math.min(5, skill.currentLevel + delta))
-        return { ...skill, currentLevel }
-      }),
-    }))
-  }
-
   // Placement Applications CRUD + Reset
   function addApplication(app: Omit<PlacementApplication, 'id'>) {
+    const company = sanitizeText(app.company, MAX_COMPANY_LENGTH)
+    const role = sanitizeText(app.role, MAX_ROLE_LENGTH)
+    if (!company || !role) return
+    const deadline = isValidIsoDate(app.deadline) ? app.deadline.trim() : today
+
     const id = createId('app')
     setState((prev) => ({
       ...prev,
-      applications: [{ ...app, id }, ...prev.applications],
+      applications: [{ ...app, id, company, role, deadline }, ...prev.applications],
     }))
   }
 
@@ -562,7 +640,6 @@ export function useCampusData() {
     updateSkill,
     deleteSkill,
     resetSkills,
-    updateSkillProgress,
     addApplication,
     updateApplication,
     deleteApplication,

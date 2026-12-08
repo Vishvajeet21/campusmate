@@ -12,6 +12,11 @@ import {
 } from 'recharts'
 import type { RiskLevel, SubjectAttendance } from '../types'
 import { predictAttendanceRisk } from '../utils/attendance'
+import {
+  MAX_CLASSES_COUNT,
+  MAX_CODE_LENGTH,
+  MAX_NAME_LENGTH,
+} from '../utils/validation'
 
 interface AttendanceProps {
   subjects: SubjectAttendance[]
@@ -41,13 +46,19 @@ interface SubjectFormErrors {
 
 function validateSubjectForm(values: SubjectFormValues): SubjectFormErrors {
   const errors: SubjectFormErrors = {}
+  const trimmedCode = values.code.trim()
+  const trimmedName = values.name.trim()
 
-  if (!values.code.trim()) {
+  if (!trimmedCode) {
     errors.code = 'Subject code is required.'
+  } else if (trimmedCode.length > MAX_CODE_LENGTH) {
+    errors.code = `Subject code must be at most ${MAX_CODE_LENGTH} characters.`
   }
 
-  if (!values.name.trim()) {
+  if (!trimmedName) {
     errors.name = 'Subject name is required.'
+  } else if (trimmedName.length > MAX_NAME_LENGTH) {
+    errors.name = `Subject name must be at most ${MAX_NAME_LENGTH} characters.`
   }
 
   const attendedTrimmed = values.attended.trim()
@@ -55,12 +66,26 @@ function validateSubjectForm(values: SubjectFormValues): SubjectFormErrors {
   const attendedNum = Number(attendedTrimmed)
   const totalNum = Number(totalTrimmed)
 
-  if (attendedTrimmed === '' || !Number.isFinite(attendedNum) || attendedNum < 0) {
+  if (
+    attendedTrimmed === '' ||
+    !Number.isFinite(attendedNum) ||
+    attendedNum < 0 ||
+    !Number.isInteger(attendedNum)
+  ) {
     errors.attended = 'Attended classes cannot be negative.'
+  } else if (attendedNum > MAX_CLASSES_COUNT) {
+    errors.attended = `Attended classes must be at most ${MAX_CLASSES_COUNT}.`
   }
 
-  if (totalTrimmed === '' || !Number.isFinite(totalNum) || totalNum < 0) {
+  if (
+    totalTrimmed === '' ||
+    !Number.isFinite(totalNum) ||
+    totalNum < 0 ||
+    !Number.isInteger(totalNum)
+  ) {
     errors.total = 'Total classes cannot be negative.'
+  } else if (totalNum > MAX_CLASSES_COUNT) {
+    errors.total = `Total classes must be at most ${MAX_CLASSES_COUNT}.`
   }
 
   if (
@@ -351,6 +376,7 @@ export function Attendance({
                       <input
                         id={`edit-code-${subject.id}`}
                         type="text"
+                        maxLength={MAX_CODE_LENGTH}
                         value={editValues.code}
                         onChange={(e) =>
                           setEditValues((prev) => ({ ...prev, code: e.target.value }))
@@ -374,6 +400,7 @@ export function Attendance({
                       <input
                         id={`edit-name-${subject.id}`}
                         type="text"
+                        maxLength={MAX_NAME_LENGTH}
                         value={editValues.name}
                         onChange={(e) =>
                           setEditValues((prev) => ({ ...prev, name: e.target.value }))
@@ -537,6 +564,7 @@ export function Attendance({
             <input
               type="text"
               aria-label="Subject code"
+              maxLength={MAX_CODE_LENGTH}
               placeholder="Code (e.g. CS401)"
               value={addValues.code}
               onChange={(e) => setAddValues((prev) => ({ ...prev, code: e.target.value }))}
@@ -553,6 +581,7 @@ export function Attendance({
             <input
               type="text"
               aria-label="Subject name"
+              maxLength={MAX_NAME_LENGTH}
               placeholder="Subject Name"
               value={addValues.name}
               onChange={(e) => setAddValues((prev) => ({ ...prev, name: e.target.value }))}

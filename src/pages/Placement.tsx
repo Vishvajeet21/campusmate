@@ -21,6 +21,12 @@ import {
   skillGaps,
   weeklyPlan,
 } from '../utils/placement'
+import {
+  MAX_COMPANY_LENGTH,
+  MAX_NAME_LENGTH,
+  MAX_ROLE_LENGTH,
+  isValidIsoDate,
+} from '../utils/validation'
 
 interface PlacementProps {
   skills: PlacementSkill[]
@@ -54,11 +60,20 @@ interface SkillFormErrors {
   weight?: string
 }
 
+interface ApplicationFormErrors {
+  company?: string
+  role?: string
+  deadline?: string
+}
+
 function validateSkillForm(values: SkillFormValues): SkillFormErrors {
   const errors: SkillFormErrors = {}
+  const trimmedName = values.name.trim()
 
-  if (!values.name.trim()) {
+  if (!trimmedName) {
     errors.name = 'Skill name is required.'
+  } else if (trimmedName.length > MAX_NAME_LENGTH) {
+    errors.name = `Skill name must be at most ${MAX_NAME_LENGTH} characters.`
   }
 
   if (
@@ -79,6 +94,35 @@ function validateSkillForm(values: SkillFormValues): SkillFormErrors {
 
   if (!Number.isFinite(values.weight) || values.weight < 1 || values.weight > 5) {
     errors.weight = 'Weight must be between 1 and 5.'
+  }
+
+  return errors
+}
+
+function validateApplicationForm(values: {
+  company: string
+  role: string
+  deadline: string
+}): ApplicationFormErrors {
+  const errors: ApplicationFormErrors = {}
+  const trimmedCompany = values.company.trim()
+  const trimmedRole = values.role.trim()
+  const trimmedDeadline = values.deadline.trim()
+
+  if (!trimmedCompany) {
+    errors.company = 'Company is required.'
+  } else if (trimmedCompany.length > MAX_COMPANY_LENGTH) {
+    errors.company = `Company must be at most ${MAX_COMPANY_LENGTH} characters.`
+  }
+
+  if (!trimmedRole) {
+    errors.role = 'Role is required.'
+  } else if (trimmedRole.length > MAX_ROLE_LENGTH) {
+    errors.role = `Role must be at most ${MAX_ROLE_LENGTH} characters.`
+  }
+
+  if (!trimmedDeadline || !isValidIsoDate(trimmedDeadline)) {
+    errors.deadline = 'Enter a valid application deadline.'
   }
 
   return errors
@@ -127,6 +171,7 @@ export function Placement({
   const [company, setCompany] = useState('')
   const [role, setRole] = useState('')
   const [deadline, setDeadline] = useState('2026-12-28')
+  const [appErrors, setAppErrors] = useState<ApplicationFormErrors>({})
 
   const radarData = categoryBreakdown(skills)
   const gaps = skillGaps(skills)
@@ -199,17 +244,20 @@ export function Placement({
 
   function handleAddApp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!company.trim() || !role.trim()) return
+    const validationErrors = validateApplicationForm({ company, role, deadline })
+    setAppErrors(validationErrors)
+    if (Object.keys(validationErrors).length > 0) return
 
     onAddApplication({
       company: company.trim(),
       role: role.trim(),
       status: 'applied',
-      deadline,
+      deadline: deadline.trim(),
     })
 
     setCompany('')
     setRole('')
+    setAppErrors({})
   }
 
   return (
@@ -417,6 +465,7 @@ export function Placement({
                         <input
                           id={`edit-skill-name-${skill.id}`}
                           type="text"
+                          maxLength={MAX_NAME_LENGTH}
                           value={editValues.name}
                           onChange={(e) =>
                             setEditValues((prev) => ({ ...prev, name: e.target.value }))
@@ -636,6 +685,7 @@ export function Placement({
               <input
                 id="new-skill-name"
                 type="text"
+                maxLength={MAX_NAME_LENGTH}
                 placeholder="e.g. Dynamic Programming"
                 value={addValues.name}
                 onChange={(e) => setAddValues((prev) => ({ ...prev, name: e.target.value }))}
@@ -789,36 +839,61 @@ export function Placement({
           </button>
         </div>
 
-        <form onSubmit={handleAddApp} className="mt-3 grid gap-3 sm:grid-cols-4">
-          <input
-            type="text"
-            placeholder="Company"
-            value={company}
-            onChange={(e) => setCompany(e.target.value)}
-            required
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-          />
-          <input
-            type="text"
-            placeholder="Role (e.g. SDE Intern)"
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            required
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-          />
-          <input
-            type="date"
-            aria-label="Application deadline"
-            value={deadline}
-            onChange={(e) => setDeadline(e.target.value)}
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
-          >
-            Add Application
-          </button>
+        <form noValidate onSubmit={handleAddApp} className="mt-3 grid gap-3 sm:grid-cols-4">
+          <div>
+            <input
+              type="text"
+              aria-label="Company"
+              maxLength={MAX_COMPANY_LENGTH}
+              placeholder="Company"
+              value={company}
+              onChange={(e) => setCompany(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            {appErrors.company && (
+              <p role="alert" className="mt-1 text-xs text-rose-600">
+                {appErrors.company}
+              </p>
+            )}
+          </div>
+          <div>
+            <input
+              type="text"
+              aria-label="Role"
+              maxLength={MAX_ROLE_LENGTH}
+              placeholder="Role (e.g. SDE Intern)"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            {appErrors.role && (
+              <p role="alert" className="mt-1 text-xs text-rose-600">
+                {appErrors.role}
+              </p>
+            )}
+          </div>
+          <div>
+            <input
+              type="date"
+              aria-label="Application deadline"
+              value={deadline}
+              onChange={(e) => setDeadline(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            {appErrors.deadline && (
+              <p role="alert" className="mt-1 text-xs text-rose-600">
+                {appErrors.deadline}
+              </p>
+            )}
+          </div>
+          <div className="self-start">
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
+            >
+              Add Application
+            </button>
+          </div>
         </form>
 
         <div className="mt-4 overflow-x-auto">
