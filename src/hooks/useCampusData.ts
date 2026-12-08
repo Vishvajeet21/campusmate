@@ -19,7 +19,7 @@ import type {
   TaskPriority,
   TaskStatus,
 } from '../types'
-import { computeStudentHealthScore } from '../utils/healthScore'
+import { computeStudentHealthScore, generateAlerts } from '../utils/healthScore'
 
 export const STORAGE_KEY = 'campusmate_state_v1'
 
@@ -341,6 +341,12 @@ export function useCampusData() {
     [state, today],
   )
 
+  const alerts = useMemo(
+    () =>
+      generateAlerts(state.subjects, state.tasks, state.skills, today, 75),
+    [state.subjects, state.tasks, state.skills, today],
+  )
+
   // Subjects CRUD + Reset
   function addSubject(subject: Omit<SubjectAttendance, 'id'>) {
     const id = createId('sub')
@@ -541,6 +547,7 @@ export function useCampusData() {
     skills: state.skills,
     applications: state.applications,
     health,
+    alerts,
     addSubject,
     updateSubject,
     deleteSubject,

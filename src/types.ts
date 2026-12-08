@@ -130,16 +130,37 @@ export interface PlacementApplication {
 }
 
 export type StudentHealthStatus =
-  | 'Thriving'
-  | 'On Track'
-  | 'Needs Attention'
+  | 'Excellent'
+  | 'Good'
+  | 'Needs Focus'
   | 'At Risk'
 
-export interface StudentHealthBreakdown {
-  overall: number
+export type AlertSeverity = 'high' | 'medium' | 'low'
+
+export interface DashboardAlert {
+  id: string
+  severity: AlertSeverity
+  message: string
+  link: '/attendance' | '/planner' | '/placement'
+}
+
+export interface StudentHealthContributions {
+  attendance: number
+  planner: number
+  placement: number
+}
+
+export interface StudentHealthResult {
+  score: number
+  label: StudentHealthStatus
   attendanceScore: number
   plannerScore: number
   placementScore: number
+  contributions: StudentHealthContributions
+}
+
+export interface StudentHealthBreakdown extends StudentHealthResult {
+  overall: number
   status: StudentHealthStatus
   atRiskSubjectsCount: number
   pendingTasksCount: number

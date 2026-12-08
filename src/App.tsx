@@ -14,6 +14,7 @@ export function AppRoutes() {
     skills,
     applications,
     health,
+    alerts,
     addSubject,
     updateSubject,
     deleteSubject,
@@ -44,9 +45,10 @@ export function AppRoutes() {
             element={
               <Dashboard
                 health={health}
+                alerts={alerts}
                 subjects={subjects}
                 tasks={tasks}
-                applications={applications}
+                skills={skills}
                 onResetDemo={resetToSampleData}
               />
             }

@@ -10,58 +10,202 @@ import {
   YAxis,
 } from 'recharts'
 import type {
-  PlacementApplication,
+  AlertSeverity,
+  DashboardAlert,
+  PlacementSkill,
   StudentHealthBreakdown,
+  StudentHealthStatus,
   StudyTask,
   SubjectAttendance,
 } from '../types'
-import { predictAttendanceRisk } from '../utils/attendance'
 
 interface DashboardProps {
   health: StudentHealthBreakdown
+  alerts: DashboardAlert[]
   subjects: SubjectAttendance[]
   tasks: StudyTask[]
-  applications: PlacementApplication[]
+  skills: PlacementSkill[]
   onResetDemo: () => void
 }
 
-function getStatusAccent(status: StudentHealthBreakdown['status']): string {
-  switch (status) {
-    case 'Thriving':
-      return 'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-400/40'
-    case 'On Track':
-      return 'bg-sky-500/15 text-sky-200 ring-1 ring-sky-400/40'
-    case 'Needs Attention':
-      return 'bg-amber-500/15 text-amber-200 ring-1 ring-amber-400/40'
+function getLabelStyle(label: StudentHealthStatus): {
+  badge: string
+  stroke: string
+} {
+  switch (label) {
+    case 'Excellent':
+      return {
+        badge: 'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-400/40',
+        stroke: '#34d399',
+      }
+    case 'Good':
+      return {
+        badge: 'bg-sky-500/15 text-sky-200 ring-1 ring-sky-400/40',
+        stroke: '#38bdf8',
+      }
+    case 'Needs Focus':
+      return {
+        badge: 'bg-amber-500/15 text-amber-200 ring-1 ring-amber-400/40',
+        stroke: '#fbbf24',
+      }
     case 'At Risk':
-      return 'bg-rose-500/15 text-rose-200 ring-1 ring-rose-400/40'
+      return {
+        badge: 'bg-rose-500/15 text-rose-200 ring-1 ring-rose-400/40',
+        stroke: '#fb7185',
+      }
   }
+}
+
+const SEVERITY_STYLES: Record<
+  AlertSeverity,
+  { card: string; badge: string; label: string }
+> = {
+  high: {
+    card: 'border-rose-200 bg-rose-50 hover:border-rose-300',
+    badge: 'bg-rose-600 text-white',
+    label: 'High',
+  },
+  medium: {
+    card: 'border-amber-200 bg-amber-50 hover:border-amber-300',
+    badge: 'bg-amber-500 text-white',
+    label: 'Medium',
+  },
+  low: {
+    card: 'border-sky-200 bg-sky-50 hover:border-sky-300',
+    badge: 'bg-sky-600 text-white',
+    label: 'Low',
+  },
+}
+
+function HealthGauge({
+  score,
+  label,
+}: {
+  score: number
+  label: StudentHealthStatus
+}) {
+  const radius = 64
+  const circumference = 2 * Math.PI * radius
+  const clamped = Math.max(0, Math.min(100, score))
+  const offset = circumference - (clamped / 100) * circumference
+  const style = getLabelStyle(label)
+
+  return (
+    <div className="flex flex-col items-center justify-center gap-3">
+      <div className="relative flex h-44 w-44 items-center justify-center">
+        <svg className="h-44 w-44 -rotate-90" viewBox="0 0 160 160" aria-hidden="true">
+          <circle
+            cx="80"
+            cy="80"
+            r={radius}
+            fill="none"
+            stroke="rgba(255,255,255,0.12)"
+            strokeWidth="14"
+          />
+          <circle
+            cx="80"
+            cy="80"
+            r={radius}
+            fill="none"
+            stroke={style.stroke}
+            strokeWidth="14"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            className="transition-all duration-500"
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="text-4xl font-extrabold tracking-tight text-white">
+            {score}
+          </span>
+          <span className="text-xs font-medium text-indigo-200">out of 100</span>
+        </div>
+      </div>
+
+      <span
+        className={`inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold ${style.badge}`}
+      >
+        {label}
+      </span>
+    </div>
+  )
 }
 
 export function Dashboard({
   health,
+  alerts,
   subjects,
   tasks,
-  applications,
+  skills,
   onResetDemo,
 }: DashboardProps) {
-  const chartData = [
-    { name: 'Attendance', score: health.attendanceScore, color: '#4f46e5' },
-    { name: 'Planner', score: health.plannerScore, color: '#0284c7' },
-    { name: 'Placement', score: health.placementScore, color: '#10b981' },
-    { name: 'Overall', score: health.overall, color: '#7c3aed' },
+  const isEmpty =
+    subjects.length === 0 && tasks.length === 0 && skills.length === 0
+
+  const topAlerts = alerts.slice(0, 3)
+
+  const contributionChartData = [
+    {
+      area: 'Attendance (35%)',
+      contribution: health.contributions.attendance,
+      maxPoints: 35,
+      color: '#4f46e5',
+    },
+    {
+      area: 'Planner (35%)',
+      contribution: health.contributions.planner,
+      maxPoints: 35,
+      color: '#0284c7',
+    },
+    {
+      area: 'Placement (30%)',
+      contribution: health.contributions.placement,
+      maxPoints: 30,
+      color: '#10b981',
+    },
   ]
 
-  const riskySubjects = subjects
-    .map((subject) => ({ subject, prediction: predictAttendanceRisk(subject) }))
-    .filter((item) => item.prediction.riskLevel !== 'safe')
-
-  const urgentTasks = tasks
-    .filter((task) => task.status !== 'done')
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-    .slice(0, 3)
-
-  const activeInterviews = applications.filter((a) => a.status === 'interview').length
+  if (isEmpty) {
+    return (
+      <div className="mx-auto max-w-2xl py-8">
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-xs">
+          <h1 className="text-2xl font-bold text-slate-900">Welcome to CampusMate</h1>
+          <p className="mt-2 text-sm text-slate-600">
+            No subjects, study tasks, or placement skills have been added yet. Start by adding
+            your data or load the sample student profile.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link
+              to="/attendance"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              Add Subjects
+            </Link>
+            <Link
+              to="/planner"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              Add Study Tasks
+            </Link>
+            <Link
+              to="/placement"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              Add Placement Skills
+            </Link>
+            <button
+              type="button"
+              onClick={onResetDemo}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+            >
+              Load Sample Data
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -84,44 +228,55 @@ export function Dashboard({
         </button>
       </div>
 
-      {/* Student Health Score Hero Card */}
+      {/* Large Student Health Score Gauge Card */}
       <section className="rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-lg sm:p-8">
-        <div className="grid gap-6 lg:grid-cols-3 lg:items-center">
-          <div className="space-y-3">
-            <span
-              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${getStatusAccent(
-                health.status,
-              )}`}
-            >
-              Status: {health.status}
-            </span>
-            <div>
-              <p className="text-sm font-medium text-indigo-200">Student Health Score</p>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-5xl font-extrabold tracking-tight">{health.overall}</span>
-                <span className="text-lg text-indigo-300">/ 100</span>
-              </div>
-            </div>
-            <p className="text-xs text-slate-300">
-              Weighted across Attendance (40%), Study Planner (30%), and Placement Readiness (30%).
+        <div className="grid gap-8 lg:grid-cols-3 lg:items-center">
+          <div className="flex flex-col items-center text-center">
+            <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-indigo-200">
+              Student Health Score
             </p>
+            <HealthGauge score={health.score} label={health.label} />
           </div>
 
           <div className="space-y-4 lg:col-span-2">
+            <p className="text-xs text-slate-300">
+              Weighted across Attendance (35%), Task Progress & Deadline Pressure (35%), and
+              Placement Readiness (30%).
+            </p>
             {[
-              { label: 'Attendance Health (40%)', value: health.attendanceScore, bar: 'bg-indigo-400' },
-              { label: 'Planner Execution (30%)', value: health.plannerScore, bar: 'bg-sky-400' },
-              { label: 'Placement Readiness (30%)', value: health.placementScore, bar: 'bg-emerald-400' },
+              {
+                label: 'Attendance Contribution (max 35 pts)',
+                score: health.attendanceScore,
+                contribution: health.contributions.attendance,
+                max: 35,
+                bar: 'bg-indigo-400',
+              },
+              {
+                label: 'Planner Contribution (max 35 pts)',
+                score: health.plannerScore,
+                contribution: health.contributions.planner,
+                max: 35,
+                bar: 'bg-sky-400',
+              },
+              {
+                label: 'Placement Contribution (max 30 pts)',
+                score: health.placementScore,
+                contribution: health.contributions.placement,
+                max: 30,
+                bar: 'bg-emerald-400',
+              },
             ].map((pillar) => (
               <div key={pillar.label} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-medium">
                   <span className="text-slate-200">{pillar.label}</span>
-                  <span className="font-semibold text-white">{pillar.value}%</span>
+                  <span className="font-semibold text-white">
+                    {pillar.contribution} / {pillar.max} pts ({pillar.score}%)
+                  </span>
                 </div>
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${pillar.bar}`}
-                    style={{ width: `${pillar.value}%` }}
+                    style={{ width: `${pillar.score}%` }}
                   />
                 </div>
               </div>
@@ -130,20 +285,17 @@ export function Dashboard({
         </div>
       </section>
 
-      {/* Quick Pillar Cards */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Three Summary Cards (Attendance, Planner, Placement) */}
+      <section className="grid gap-4 md:grid-cols-3">
         <Link
           to="/attendance"
           className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-indigo-300 hover:shadow-md"
         >
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Attendance Predictor
+            Attendance
           </p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
-            {health.atRiskSubjectsCount} At Risk
-          </p>
-          <p className="mt-1 text-xs text-slate-600">
-            Out of {subjects.length} enrolled subjects (75% target).
+          <p className="mt-2 text-3xl font-extrabold text-slate-900">
+            {health.attendanceScore}%
           </p>
           <span className="mt-3 inline-block text-xs font-semibold text-indigo-600 group-hover:underline">
             Inspect attendance →
@@ -155,13 +307,10 @@ export function Dashboard({
           className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-sky-300 hover:shadow-md"
         >
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Study & Deadlines
+            Planner
           </p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
-            {health.pendingTasksCount} Pending
-          </p>
-          <p className="mt-1 text-xs text-slate-600">
-            {tasks.length - health.pendingTasksCount} of {tasks.length} tasks completed.
+          <p className="mt-2 text-3xl font-extrabold text-slate-900">
+            {health.plannerScore}%
           </p>
           <span className="mt-3 inline-block text-xs font-semibold text-sky-600 group-hover:underline">
             Open planner →
@@ -173,58 +322,39 @@ export function Dashboard({
           className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-emerald-300 hover:shadow-md"
         >
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Placement Readiness
+            Placement
           </p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
-            {health.readinessPercentage}% Ready
-          </p>
-          <p className="mt-1 text-xs text-slate-600">
-            {activeInterviews} active interview{activeInterviews === 1 ? '' : 's'} tracked.
+          <p className="mt-2 text-3xl font-extrabold text-slate-900">
+            {health.placementScore}%
           </p>
           <span className="mt-3 inline-block text-xs font-semibold text-emerald-600 group-hover:underline">
             View tracker →
           </span>
         </Link>
-
-        <Link
-          to="/resume-matcher"
-          className="group rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 transition hover:border-indigo-300 hover:bg-white"
-        >
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Resume Matcher
-            </p>
-            <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
-              Next Up
-            </span>
-          </div>
-          <p className="mt-2 text-lg font-bold text-slate-900">JD Skill Gap</p>
-          <p className="mt-1 text-xs text-slate-600">
-            Match your resume against job descriptions (coming soon).
-          </p>
-          <span className="mt-3 inline-block text-xs font-semibold text-indigo-600 group-hover:underline">
-            Preview module →
-          </span>
-        </Link>
       </section>
 
-      {/* Chart + Actionable Alerts */}
+      {/* Breakdown Chart + Today's Focus Panel */}
       <div className="grid gap-6 lg:grid-cols-5">
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-3">
-          <h2 className="text-base font-semibold text-slate-900">Health Pillar Breakdown</h2>
+          <h2 className="text-base font-semibold text-slate-900">
+            Score Contribution Breakdown
+          </h2>
           <p className="mb-4 text-xs text-slate-500">
-            Normalized 0–100 scores feeding into your Student Health Score.
+            Points contributed by each pillar toward your 100-point Student Health Score.
           </p>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%" minWidth={200}>
-              <BarChart data={chartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+              <BarChart
+                data={contributionChartData}
+                margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#475569' }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#475569' }} />
+                <XAxis dataKey="area" tick={{ fontSize: 12, fill: '#475569' }} />
+                <YAxis domain={[0, 35]} tick={{ fontSize: 12, fill: '#475569' }} />
                 <Tooltip />
-                <Bar dataKey="score" radius={[6, 6, 0, 0]}>
-                  {chartData.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
+                <Bar dataKey="contribution" radius={[6, 6, 0, 0]}>
+                  {contributionChartData.map((entry) => (
+                    <Cell key={entry.area} fill={entry.color} />
                   ))}
                 </Bar>
               </BarChart>
@@ -232,66 +362,45 @@ export function Dashboard({
           </div>
         </section>
 
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2">
+        <section
+          aria-label="Today's Focus"
+          className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2"
+        >
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Immediate Focus</h2>
-            <p className="text-xs text-slate-500">Top risks & upcoming deadlines</p>
+            <h2 className="text-base font-semibold text-slate-900">Today&apos;s Focus</h2>
+            <p className="text-xs text-slate-500">Top priority actions across your campus life</p>
           </div>
 
-          <div className="space-y-2.5">
-            {riskySubjects.length === 0 ? (
-              <div className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">
-                All subjects are comfortably above the safe attendance buffer.
-              </div>
-            ) : (
-              riskySubjects.map(({ subject, prediction }) => (
-                <div
-                  key={subject.id}
-                  className={`rounded-lg border p-3 text-xs ${
-                    prediction.riskLevel === 'danger'
-                      ? 'border-rose-200 bg-rose-50 text-rose-900'
-                      : 'border-amber-200 bg-amber-50 text-amber-900'
-                  }`}
-                >
-                  <div className="flex items-center justify-between font-semibold">
-                    <span>
-                      {subject.code} · {subject.name}
-                    </span>
-                    <span>{prediction.percentage}%</span>
-                  </div>
-                  <p className="mt-1">
-                    {prediction.classesNeeded > 0
-                      ? `Attend next ${prediction.classesNeeded} class${
-                          prediction.classesNeeded === 1 ? '' : 'es'
-                        } to reach ${subject.targetPercentage}%.`
-                      : `Borderline: only ${prediction.safeToSkip} safe skip${
-                          prediction.safeToSkip === 1 ? '' : 's'
-                        } left.`}
-                  </p>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="border-t border-slate-100 pt-3">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Upcoming Deadlines
-            </h3>
-            <ul className="space-y-2">
-              {urgentTasks.map((task) => (
-                <li
-                  key={task.id}
-                  className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs"
-                >
-                  <span className="truncate pr-2 font-medium text-slate-800">{task.title}</span>
-                  <span className="shrink-0 text-slate-500">{task.dueDate}</span>
-                </li>
-              ))}
-              {urgentTasks.length === 0 && (
-                <li className="text-xs text-slate-500">No pending tasks!</li>
-              )}
+          {topAlerts.length === 0 ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900">
+              You&apos;re on track! No urgent attendance risks, overdue tasks, or placement gaps
+              right now.
+            </div>
+          ) : (
+            <ul className="space-y-2.5">
+              {topAlerts.map((alert) => {
+                const style = SEVERITY_STYLES[alert.severity]
+                return (
+                  <li key={alert.id}>
+                    <Link
+                      to={alert.link}
+                      className={`block rounded-xl border p-3.5 text-xs transition ${style.card}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${style.badge}`}
+                        >
+                          {style.label}
+                        </span>
+                        <span className="font-semibold text-slate-600">Open →</span>
+                      </div>
+                      <p className="mt-2 font-medium text-slate-900">{alert.message}</p>
+                    </Link>
+                  </li>
+                )
+              })}
             </ul>
-          </div>
+          )}
         </section>
       </div>
     </div>

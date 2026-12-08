@@ -15,8 +15,8 @@ const NAV_ITEMS = [
 ] as const
 
 function getScoreBadgeClasses(score: number): string {
-  if (score >= 82) return 'bg-emerald-100 text-emerald-800 border-emerald-200'
-  if (score >= 68) return 'bg-sky-100 text-sky-800 border-sky-200'
+  if (score >= 85) return 'bg-emerald-100 text-emerald-800 border-emerald-200'
+  if (score >= 70) return 'bg-sky-100 text-sky-800 border-sky-200'
   if (score >= 50) return 'bg-amber-100 text-amber-800 border-amber-200'
   return 'bg-rose-100 text-rose-800 border-rose-200'
 }
@@ -65,12 +65,13 @@ export function Navbar({ health }: NavbarProps) {
 
         <div className="flex items-center gap-3">
           <div
+            aria-label={`Student Health Score ${health.score} out of 100 (${health.label})`}
             className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${getScoreBadgeClasses(
-              health.overall,
+              health.score,
             )}`}
           >
             <span className="hidden sm:inline">Health Score</span>
-            <span className="text-sm font-bold">{health.overall}/100</span>
+            <span className="text-sm font-bold">{health.score}/100</span>
           </div>
 
           <button
