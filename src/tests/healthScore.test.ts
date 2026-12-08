@@ -64,7 +64,7 @@ describe('planner and placement utils', () => {
   })
 
   it('computes skill progress and placement score', () => {
-    expect(getSkillProgressPercentage(INITIAL_PLACEMENT_SKILLS[0])).toBe(77)
+    expect(getSkillProgressPercentage(INITIAL_PLACEMENT_SKILLS[0])).toBe(80)
     const { score, readinessPercentage } = computePlacementScore(
       INITIAL_PLACEMENT_SKILLS,
       INITIAL_APPLICATIONS,

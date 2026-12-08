@@ -81,17 +81,42 @@ export interface PlanProgressSummary {
 
 export type SkillCategory =
   | 'DSA'
-  | 'Core CS'
-  | 'System Design'
+  | 'Aptitude'
   | 'Projects'
-  | 'Mock Interviews'
+  | 'Communication'
+  | 'CS Fundamentals'
 
 export interface PlacementSkill {
   id: string
   name: string
   category: SkillCategory
-  completed: number
-  target: number
+  currentLevel: number
+  targetLevel: number
+  weight: number
+}
+
+export interface SkillGapItem extends PlacementSkill {
+  gap: number
+}
+
+export interface WeeklyPlanItem {
+  skillId: string
+  name: string
+  category: SkillCategory
+  gap: number
+  hours: number
+}
+
+export interface WeeklySkillPlanResult {
+  hoursPerWeek: number
+  totalAllocatedHours: number
+  items: WeeklyPlanItem[]
+}
+
+export interface CategoryReadinessItem {
+  category: SkillCategory
+  readiness: number
+  skillCount: number
 }
 
 export type ApplicationStatus = 'wishlist' | 'applied' | 'interview' | 'offer'

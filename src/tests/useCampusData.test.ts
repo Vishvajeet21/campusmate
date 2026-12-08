@@ -71,6 +71,35 @@ describe('useCampusData', () => {
     expect(result.current.tasks[0].weightage).toBe(8)
   })
 
+  it('migrates old localStorage skills missing currentLevel, targetLevel, and weight', () => {
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        subjects: INITIAL_SUBJECTS,
+        tasks: INITIAL_TASKS,
+        skills: [
+          {
+            id: 'legacy-skill-1',
+            name: 'System Design Prep',
+            category: 'System Design',
+            completed: 6,
+            target: 10,
+          },
+        ],
+        applications: INITIAL_APPLICATIONS,
+      }),
+    )
+
+    const { result } = renderHook(() => useCampusData())
+
+    expect(result.current.skills).toHaveLength(1)
+    expect(result.current.skills[0].name).toBe('System Design Prep')
+    expect(result.current.skills[0].category).toBe('CS Fundamentals')
+    expect(result.current.skills[0].currentLevel).toBe(2)
+    expect(result.current.skills[0].targetLevel).toBe(4)
+    expect(result.current.skills[0].weight).toBe(3)
+  })
+
   it('supports add, update, delete, and reset for subjects, tasks, skills, and applications', () => {
     const { result } = renderHook(() => useCampusData())
 
@@ -144,18 +173,19 @@ describe('useCampusData', () => {
     act(() => {
       result.current.addSkill({
         name: 'SQL Tuning',
-        category: 'Core CS',
-        completed: 2,
-        target: 10,
+        category: 'CS Fundamentals',
+        currentLevel: 2,
+        targetLevel: 4,
+        weight: 3,
       })
     })
     const addedSkill = result.current.skills.find((s) => s.name === 'SQL Tuning')
     expect(addedSkill).toBeDefined()
 
     act(() => {
-      result.current.updateSkill(addedSkill!.id, { completed: 5 })
+      result.current.updateSkill(addedSkill!.id, { currentLevel: 4 })
     })
-    expect(result.current.skills.find((s) => s.id === addedSkill!.id)?.completed).toBe(5)
+    expect(result.current.skills.find((s) => s.id === addedSkill!.id)?.currentLevel).toBe(4)
 
     act(() => {
       result.current.deleteSkill(addedSkill!.id)

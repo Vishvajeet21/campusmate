@@ -137,11 +137,46 @@ export function buildInitialTasks(today = getTodayDateString()): StudyTask[] {
 export const INITIAL_TASKS: StudyTask[] = buildInitialTasks()
 
 export const INITIAL_PLACEMENT_SKILLS: PlacementSkill[] = [
-  { id: 'skill-1', name: 'DSA Problem Solving', category: 'DSA', completed: 115, target: 150 },
-  { id: 'skill-2', name: 'OS / DBMS / CN Core Revision', category: 'Core CS', completed: 18, target: 24 },
-  { id: 'skill-3', name: 'System Design Case Studies', category: 'System Design', completed: 6, target: 10 },
-  { id: 'skill-4', name: 'Portfolio & Full-Stack Projects', category: 'Projects', completed: 3, target: 4 },
-  { id: 'skill-5', name: 'Mock Technical Interviews', category: 'Mock Interviews', completed: 4, target: 8 },
+  {
+    id: 'skill-1',
+    name: 'DSA Problem Solving',
+    category: 'DSA',
+    currentLevel: 4,
+    targetLevel: 5,
+    weight: 5,
+  },
+  {
+    id: 'skill-2',
+    name: 'OS / DBMS / CN Fundamentals',
+    category: 'CS Fundamentals',
+    currentLevel: 3,
+    targetLevel: 5,
+    weight: 4,
+  },
+  {
+    id: 'skill-3',
+    name: 'Quantitative & Logical Aptitude',
+    category: 'Aptitude',
+    currentLevel: 3,
+    targetLevel: 4,
+    weight: 3,
+  },
+  {
+    id: 'skill-4',
+    name: 'Portfolio & Full-Stack Projects',
+    category: 'Projects',
+    currentLevel: 4,
+    targetLevel: 5,
+    weight: 4,
+  },
+  {
+    id: 'skill-5',
+    name: 'Behavioral & Technical Communication',
+    category: 'Communication',
+    currentLevel: 2,
+    targetLevel: 4,
+    weight: 3,
+  },
 ]
 
 export function buildInitialApplications(

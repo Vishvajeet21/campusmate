@@ -23,9 +23,10 @@ export function AppRoutes() {
     deleteTask,
     resetTasks,
     cycleTaskStatus,
+    addSkill,
+    updateSkill,
     deleteSkill,
     resetSkills,
-    updateSkillProgress,
     addApplication,
     deleteApplication,
     resetApplications,
@@ -82,7 +83,8 @@ export function AppRoutes() {
                 skills={skills}
                 applications={applications}
                 readinessPercentage={health.readinessPercentage}
-                onUpdateSkill={updateSkillProgress}
+                onAddSkill={addSkill}
+                onUpdateSkill={updateSkill}
                 onDeleteSkill={deleteSkill}
                 onResetSkills={resetSkills}
                 onUpdateApplicationStatus={updateApplicationStatus}

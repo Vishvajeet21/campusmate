@@ -33,11 +33,17 @@ const VALID_TASK_CATEGORIES: readonly TaskCategory[] = [
 ]
 const VALID_SKILL_CATEGORIES: readonly SkillCategory[] = [
   'DSA',
-  'Core CS',
-  'System Design',
+  'Aptitude',
   'Projects',
-  'Mock Interviews',
+  'Communication',
+  'CS Fundamentals',
 ]
+
+const LEGACY_SKILL_CATEGORY_MAP: Record<string, SkillCategory> = {
+  'Core CS': 'CS Fundamentals',
+  'System Design': 'CS Fundamentals',
+  'Mock Interviews': 'Communication',
+}
 const VALID_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
   'wishlist',
   'applied',
@@ -160,22 +166,56 @@ function migrateTask(value: unknown): StudyTask | null {
 
 function migrateSkill(value: unknown): PlacementSkill | null {
   if (!isPlainObject(value)) return null
-  if (
-    !isNonEmptyString(value.id) ||
-    !isNonEmptyString(value.name) ||
-    !VALID_SKILL_CATEGORIES.includes(value.category as SkillCategory) ||
-    !isFiniteNonNegative(value.completed) ||
-    !isFiniteNonNegative(value.target)
-  ) {
+  if (!isNonEmptyString(value.name)) {
     return null
   }
 
+  let category: SkillCategory = 'DSA'
+  if (VALID_SKILL_CATEGORIES.includes(value.category as SkillCategory)) {
+    category = value.category as SkillCategory
+  } else if (
+    typeof value.category === 'string' &&
+    value.category in LEGACY_SKILL_CATEGORY_MAP
+  ) {
+    category = LEGACY_SKILL_CATEGORY_MAP[value.category]
+  } else {
+    return null
+  }
+
+  const targetLevel =
+    typeof value.targetLevel === 'number' && Number.isFinite(value.targetLevel)
+      ? Math.max(1, Math.min(5, Math.round(value.targetLevel)))
+      : 4
+
+  let currentLevel = 2
+  if (typeof value.currentLevel === 'number' && Number.isFinite(value.currentLevel)) {
+    currentLevel = Math.max(0, Math.min(5, Math.round(value.currentLevel)))
+  } else if (
+    isFiniteNonNegative(value.completed) &&
+    isFiniteNonNegative(value.target) &&
+    value.target > 0
+  ) {
+    currentLevel = Math.max(
+      0,
+      Math.min(5, Math.round((value.completed / value.target) * targetLevel)),
+    )
+  } else if (value.completed === undefined && value.currentLevel === undefined) {
+    // Require at least either currentLevel/targetLevel or legacy completed/target
+    return null
+  }
+
+  const weight =
+    typeof value.weight === 'number' && Number.isFinite(value.weight)
+      ? Math.max(1, Math.min(5, Math.round(value.weight)))
+      : 3
+
   return {
-    id: value.id,
+    id: isNonEmptyString(value.id) ? value.id : createId('skill'),
     name: value.name,
-    category: value.category as SkillCategory,
-    completed: value.completed,
-    target: value.target,
+    category,
+    currentLevel,
+    targetLevel,
+    weight,
   }
 }
 
@@ -419,9 +459,10 @@ export function useCampusData() {
       skills: prev.skills.map((skill) => {
         if (skill.id !== skillId) return skill
         const merged = { ...skill, ...updates }
-        const target = Math.max(1, merged.target)
-        const completed = Math.max(0, Math.min(target, merged.completed))
-        return { ...merged, completed, target }
+        const targetLevel = Math.max(1, Math.min(5, merged.targetLevel))
+        const currentLevel = Math.max(0, Math.min(5, merged.currentLevel))
+        const weight = Math.max(1, Math.min(5, merged.weight))
+        return { ...merged, currentLevel, targetLevel, weight }
       }),
     }))
   }
@@ -445,8 +486,8 @@ export function useCampusData() {
       ...prev,
       skills: prev.skills.map((skill) => {
         if (skill.id !== skillId) return skill
-        const completed = Math.max(0, Math.min(skill.target, skill.completed + delta))
-        return { ...skill, completed }
+        const currentLevel = Math.max(0, Math.min(5, skill.currentLevel + delta))
+        return { ...skill, currentLevel }
       }),
     }))
   }
