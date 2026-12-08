@@ -142,6 +142,14 @@ export interface DashboardAlert {
   severity: AlertSeverity
   message: string
   link: '/attendance' | '/planner' | '/placement'
+  reason?: string
+}
+
+export interface TodaysPlanItem {
+  id: string
+  label: string
+  link: '/attendance' | '/planner' | '/placement'
+  hours?: number
 }
 
 export interface StudentHealthContributions {

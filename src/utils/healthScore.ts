@@ -8,6 +8,7 @@ import type {
   StudentHealthStatus,
   StudyTask,
   SubjectAttendance,
+  TodaysPlanItem,
 } from '../types'
 import {
   classesCanSkip,
@@ -20,6 +21,7 @@ import { readinessScore, skillGaps } from './placement'
 import {
   detectClashes,
   diffDays,
+  generateStudyPlan,
   getOverdueTasksCount,
   planProgress,
 } from './planner'
@@ -136,6 +138,7 @@ export function generateAlerts(
           needed === 1 ? '' : 'es'
         }`,
         link: '/attendance',
+        reason: `Currently ${pct}%, minimum ${minPercent}%`,
       })
     } else if (level === 'warning') {
       const skip = classesCanSkip(subject.attended, subject.total, minPercent)
@@ -146,6 +149,9 @@ export function generateAlerts(
           skip === 1 ? '' : 's'
         } left`,
         link: '/attendance',
+        reason: `Currently ${pct}%, minimum ${minPercent}% (${skip} safe skip${
+          skip === 1 ? '' : 's'
+        } left)`,
       })
     }
   }
@@ -162,6 +168,9 @@ export function generateAlerts(
         overdueTasks.length === 1 ? ' is' : 's are'
       } overdue`,
       link: '/planner',
+      reason: `${overdueTasks.length} incomplete task${
+        overdueTasks.length === 1 ? '' : 's'
+      } past due date (${today})`,
     })
   }
 
@@ -172,6 +181,9 @@ export function generateAlerts(
       severity: 'high',
       message: `Schedule clash on ${clashes[0].date}: ${clashes[0].reasons.join(' ')}`,
       link: '/planner',
+      reason: `${clashes[0].totalHours}h effort and ${clashes[0].examCount} exam${
+        clashes[0].examCount === 1 ? '' : 's'
+      } on ${clashes[0].date}`,
     })
   }
 
@@ -194,6 +206,7 @@ export function generateAlerts(
       severity: days <= 2 ? 'high' : 'medium',
       message: `${nextExam.subject} exam ${timeLabel} and only ${progress.percentage}% of planned hours are done`,
       link: '/planner',
+      reason: `${progress.completedHours}h of ${progress.plannedHours}h (${progress.percentage}%) completed`,
     })
   } else {
     const dueSoon = tasks.filter((task) => {
@@ -209,6 +222,9 @@ export function generateAlerts(
           dueSoon.length === 1 ? ' is' : 's are'
         } due within 24 hours`,
         link: '/planner',
+        reason: `${dueSoon.length} incomplete task${
+          dueSoon.length === 1 ? '' : 's'
+        } due today or tomorrow`,
       })
     }
   }
@@ -222,6 +238,7 @@ export function generateAlerts(
       severity: topGap.gap >= 3 ? 'medium' : 'low',
       message: `${topGap.name} (${topGap.category}) is your biggest placement gap`,
       link: '/placement',
+      reason: `Current level ${topGap.currentLevel}/${topGap.targetLevel} (weight ${topGap.weight}/5)`,
     })
   }
 
@@ -255,4 +272,98 @@ export function computeStudentHealthScore(params: {
     pendingTasksCount,
     readinessPercentage: result.placementScore,
   }
+}
+
+export function summarizeHealth(
+  subjects: SubjectAttendance[],
+  tasks: StudyTask[],
+  skills: PlacementSkill[],
+  today: string,
+  minPercent = 75,
+): string {
+  if (subjects.length === 0 && tasks.length === 0 && skills.length === 0) {
+    return 'No student data yet: add subjects, study tasks, or placement skills to track your health score.'
+  }
+
+  const health = studentHealthScore(subjects, tasks, skills, today)
+  const safeMin = Number.isFinite(minPercent) ? Math.max(50, Math.min(100, minPercent)) : 75
+  const issues: string[] = []
+
+  const belowMinCount = subjects.filter(
+    (s) => s.total > 0 && getAttendancePercentage(s.attended, s.total) < safeMin,
+  ).length
+  if (belowMinCount > 0) {
+    issues.push(
+      `attendance is below the minimum in ${belowMinCount} subject${
+        belowMinCount === 1 ? '' : 's'
+      }`,
+    )
+  }
+
+  const overdueCount = getOverdueTasksCount(tasks, today)
+  const progress = planProgress(tasks)
+  if (overdueCount > 0) {
+    issues.push(
+      `${overdueCount} task${overdueCount === 1 ? ' is' : 's are'} overdue`,
+    )
+  } else if (tasks.length > 0 && progress.plannedHours > 0 && progress.percentage < 75) {
+    issues.push(`only ${progress.percentage}% of planned study hours are done`)
+  }
+
+  const gaps = skillGaps(skills)
+  if (skills.length > 0 && gaps.length > 0 && health.placementScore < 70) {
+    issues.push(
+      `placement readiness is ${health.placementScore}% with ${gaps.length} skill gap${
+        gaps.length === 1 ? '' : 's'
+      }`,
+    )
+  }
+
+  if (issues.length === 0) {
+    return `${health.label}: attendance, study progress, and placement readiness are all on track.`
+  }
+
+  const formattedIssues =
+    issues.length === 1
+      ? issues[0]
+      : issues.length === 2
+        ? `${issues[0]} and ${issues[1]}`
+        : `${issues.slice(0, -1).join(', ')}, and ${issues[issues.length - 1]}`
+
+  return `${health.label}: ${formattedIssues}.`
+}
+
+export function todaysPlan(
+  subjects: SubjectAttendance[],
+  tasks: StudyTask[],
+  skills: PlacementSkill[],
+  today: string,
+  hoursPerDay = 4,
+  minPercent = 75,
+): TodaysPlanItem[] {
+  const alerts = generateAlerts(subjects, tasks, skills, today, minPercent)
+  const studyPlan = generateStudyPlan(tasks, today, hoursPerDay)
+  const todayAllocations = studyPlan.days[0]?.allocations ?? []
+
+  const items: TodaysPlanItem[] = []
+
+  for (const alloc of todayAllocations.slice(0, 3)) {
+    items.push({
+      id: `study-${alloc.taskId}`,
+      label: `Study: ${alloc.title} (${alloc.subject})`,
+      link: '/planner',
+      hours: alloc.hours,
+    })
+  }
+
+  for (const alert of alerts) {
+    if (items.length >= 5) break
+    items.push({
+      id: `alert-${alert.id}`,
+      label: alert.message,
+      link: alert.link,
+    })
+  }
+
+  return items.slice(0, 5)
 }

@@ -1,14 +1,8 @@
 import { Link } from 'react-router-dom'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
+import { SummaryCard } from '../components/SummaryCard'
+import { TodaysPlan } from '../components/TodaysPlan'
+import { UpcomingDeadlines } from '../components/UpcomingDeadlines'
+import { getTodayDateString } from '../data/mockData'
 import type {
   AlertSeverity,
   DashboardAlert,
@@ -18,6 +12,7 @@ import type {
   StudyTask,
   SubjectAttendance,
 } from '../types'
+import { summarizeHealth, todaysPlan } from '../utils/healthScore'
 
 interface DashboardProps {
   health: StudentHealthBreakdown
@@ -26,6 +21,22 @@ interface DashboardProps {
   tasks: StudyTask[]
   skills: PlacementSkill[]
   onResetDemo: () => void
+}
+
+function getGreetingInfo(now = new Date()): {
+  greeting: string
+  dateLabel: string
+} {
+  const hour = now.getHours()
+  const greeting =
+    hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const dateLabel = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(now)
+
+  return { greeting, dateLabel }
 }
 
 function getLabelStyle(label: StudentHealthStatus): {
@@ -149,28 +160,11 @@ export function Dashboard({
   const isEmpty =
     subjects.length === 0 && tasks.length === 0 && skills.length === 0
 
+  const today = getTodayDateString()
+  const { greeting, dateLabel } = getGreetingInfo()
+  const summaryLine = summarizeHealth(subjects, tasks, skills, today)
+  const planItems = todaysPlan(subjects, tasks, skills, today)
   const topAlerts = alerts.slice(0, 3)
-
-  const contributionChartData = [
-    {
-      area: 'Attendance (35%)',
-      contribution: health.contributions.attendance,
-      maxPoints: 35,
-      color: '#4f46e5',
-    },
-    {
-      area: 'Planner (35%)',
-      contribution: health.contributions.planner,
-      maxPoints: 35,
-      color: '#0284c7',
-    },
-    {
-      area: 'Placement (30%)',
-      contribution: health.contributions.placement,
-      maxPoints: 30,
-      color: '#10b981',
-    },
-  ]
 
   if (isEmpty) {
     return (
@@ -217,18 +211,18 @@ export function Dashboard({
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
+          <p className="text-sm font-semibold text-indigo-700">{greeting}</p>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             Unified Student Dashboard
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Attendance risk, study deadlines, and placement readiness combined into one Student
-            Health Score.
+            Here&apos;s your focus for {dateLabel}.
           </p>
         </div>
         <button
           type="button"
           onClick={onResetDemo}
-          className="self-start rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+          className="self-start rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
         >
           Reset to Sample Data
         </button>
@@ -242,11 +236,14 @@ export function Dashboard({
               Student Health Score
             </p>
             <HealthGauge score={health.score} label={health.label} />
+            <p className="mt-3 max-w-xs text-xs leading-relaxed text-slate-200">
+              {summaryLine}
+            </p>
           </div>
 
           <div className="space-y-4 lg:col-span-2">
             <p className="text-xs text-slate-300">
-              Weighted across Attendance (35%), Task Progress & Deadline Pressure (35%), and
+              Weighted across Attendance (35%), Task Progress &amp; Deadline Pressure (35%), and
               Placement Readiness (30%).
             </p>
             {[
@@ -273,7 +270,7 @@ export function Dashboard({
               },
             ].map((pillar) => (
               <div key={pillar.label} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-medium">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium">
                   <span className="text-slate-200">{pillar.label}</span>
                   <span className="font-semibold text-white">
                     {pillar.contribution} / {pillar.max} pts ({pillar.score}%)
@@ -293,84 +290,42 @@ export function Dashboard({
 
       {/* Three Summary Cards (Attendance, Planner, Placement) */}
       <section className="grid gap-4 md:grid-cols-3">
-        <Link
+        <SummaryCard
+          title="Attendance"
+          score={health.attendanceScore}
           to="/attendance"
-          className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-indigo-300 hover:shadow-md"
-        >
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Attendance
-          </p>
-          <p className="mt-2 text-3xl font-extrabold text-slate-900">
-            {health.attendanceScore}%
-          </p>
-          <span className="mt-3 inline-block text-xs font-semibold text-indigo-600 group-hover:underline">
-            Inspect attendance →
-          </span>
-        </Link>
-
-        <Link
+          linkLabel="Inspect attendance →"
+          accentBarClass="bg-indigo-600"
+          hoverBorderClass="hover:border-indigo-300"
+          linkTextClass="text-indigo-700"
+        />
+        <SummaryCard
+          title="Planner"
+          score={health.plannerScore}
           to="/planner"
-          className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-sky-300 hover:shadow-md"
-        >
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Planner
-          </p>
-          <p className="mt-2 text-3xl font-extrabold text-slate-900">
-            {health.plannerScore}%
-          </p>
-          <span className="mt-3 inline-block text-xs font-semibold text-sky-600 group-hover:underline">
-            Open planner →
-          </span>
-        </Link>
-
-        <Link
+          linkLabel="Open planner →"
+          accentBarClass="bg-sky-600"
+          hoverBorderClass="hover:border-sky-300"
+          linkTextClass="text-sky-700"
+        />
+        <SummaryCard
+          title="Placement"
+          score={health.placementScore}
           to="/placement"
-          className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-emerald-300 hover:shadow-md"
-        >
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Placement
-          </p>
-          <p className="mt-2 text-3xl font-extrabold text-slate-900">
-            {health.placementScore}%
-          </p>
-          <span className="mt-3 inline-block text-xs font-semibold text-emerald-600 group-hover:underline">
-            View tracker →
-          </span>
-        </Link>
+          linkLabel="View tracker →"
+          accentBarClass="bg-emerald-600"
+          hoverBorderClass="hover:border-emerald-300"
+          linkTextClass="text-emerald-700"
+        />
       </section>
 
-      {/* Breakdown Chart + Today's Focus Panel */}
-      <div className="grid gap-6 lg:grid-cols-5">
-        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-3">
-          <h2 className="text-base font-semibold text-slate-900">
-            Score Contribution Breakdown
-          </h2>
-          <p className="mb-4 text-xs text-slate-600">
-            Points contributed by each pillar toward your 100-point Student Health Score.
-          </p>
-          <div className="h-64 w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%" minWidth={200}>
-              <BarChart
-                data={contributionChartData}
-                margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="area" tick={{ fontSize: 12, fill: '#475569' }} />
-                <YAxis domain={[0, 35]} tick={{ fontSize: 12, fill: '#475569' }} />
-                <Tooltip />
-                <Bar dataKey="contribution" radius={[6, 6, 0, 0]}>
-                  {contributionChartData.map((entry) => (
-                    <Cell key={entry.area} fill={entry.color} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
+      {/* Upcoming Deadlines + Today's Focus + Today's Plan */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <UpcomingDeadlines tasks={tasks} today={today} />
 
         <section
           aria-label="Today's Focus"
-          className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2"
+          className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
         >
           <div>
             <h2 className="text-base font-semibold text-slate-900">Today&apos;s Focus</h2>
@@ -411,6 +366,9 @@ export function Dashboard({
                         <span className="font-semibold text-slate-700">Open →</span>
                       </div>
                       <p className="mt-2 font-medium text-slate-900">{alert.message}</p>
+                      {alert.reason && (
+                        <p className="mt-1 text-[11px] text-slate-600">{alert.reason}</p>
+                      )}
                     </Link>
                   </li>
                 )
@@ -419,6 +377,8 @@ export function Dashboard({
           )}
         </section>
       </div>
+
+      <TodaysPlan items={planItems} />
     </div>
   )
 }
