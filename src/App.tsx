@@ -15,6 +15,7 @@ export function AppRoutes() {
     applications,
     health,
     addSubject,
+    updateSubject,
     deleteSubject,
     resetSubjects,
     recordAttendance,
@@ -56,6 +57,7 @@ export function AppRoutes() {
                 subjects={subjects}
                 onRecordAttendance={recordAttendance}
                 onAddSubject={addSubject}
+                onUpdateSubject={updateSubject}
                 onDeleteSubject={deleteSubject}
                 onResetSubjects={resetSubjects}
               />
